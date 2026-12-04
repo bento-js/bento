@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="en">
+  <head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Remove the Task Runner · Bento</title>
+<meta name="description" content="A TypeScript runtime that belongs to the application using it.">
+<link rel="icon" href="/bento/pr-preview/pr-282/bento.png">
+<link rel="stylesheet" href="/bento/pr-preview/pr-282/css/site.min.6858dcfd9ef536c6838cfcac556c73c4c9472c5186119967c658c25bd331e2b8.css" integrity="sha256-aFjc/Z71NsaDjPysVWxzxMlHLFGGEZlnxljCW9Mx4rg=">
+<script src="/bento/pr-preview/pr-282/js/search.min.91c03ab0618e873fdf0408644ae4cec995e27513bfe7aefce72be2867e757830.js" integrity="sha256-kcA6sGGOhz/fBAhkSuTOyZXidRO/56785yvihn51eDA=" defer></script>
+
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+<header class="site-header">
+  <a class="site-header__brand" href="/bento/pr-preview/pr-282/"><img src="/bento/pr-preview/pr-282/bento.png" alt="" width="32" height="32"><span>Bento</span>
+  </a>
+  <nav class="site-header__nav" aria-label="Main">
+    <a href="/bento/pr-preview/pr-282/vision/">Vision</a>
+    <a href="/bento/pr-preview/pr-282/architecture/">Architecture</a>
+    <a href="/bento/pr-preview/pr-282/compat/">Compatibility</a>
+    <a href="/bento/pr-preview/pr-282/guides/">Guides</a>
+    <a href="/bento/pr-preview/pr-282/proposals/" class="is-active">Change history</a>
+    <a href="/bento/pr-preview/pr-282/policies/">Policies</a>
+    <a href="/bento/pr-preview/pr-282/decisions/">Decisions</a>
+  </nav>
+  <button class="site-header__search" type="button" data-search-open aria-haspopup="dialog">
+    <span>Search</span><kbd>/</kbd>
+  </button>
+</header>
+
+    <main id="main">
+<div class="layout">
+<nav class="sidebar" aria-label="Proposals">
+  <a class="sidebar__section" href="/bento/pr-preview/pr-282/proposals/">Proposals</a>
+  <ul>
+    <li><a href="/bento/pr-preview/pr-282/proposals/0004-remove-task-runner/" aria-current="page">Remove the Task Runner</a></li>
+    <li><a href="/bento/pr-preview/pr-282/proposals/0003-node-permission-model/">Node&#39;s Permission Model</a></li>
+    <li><a href="/bento/pr-preview/pr-282/proposals/0002-web-prompt-api/">Web Prompt API with macOS Foundation Models</a></li>
+    <li><a href="/bento/pr-preview/pr-282/proposals/0001-embeddable-typescript-runtime/">An Embeddable TypeScript Runtime</a></li>
+  </ul>
+</nav>
+
+  <article class="content" data-pagefind-body><h1 id="remove-the-task-runner">Remove the Task Runner</h1>
+<aside class="record-header" aria-label="Record metadata" data-pagefind-ignore>
+  <div class="record-header__summary"><code class="record-header__id">proposal.0004</code><span class="status status--implemented">Implemented</span>
+  </div>
+  <dl class="record-header__details">
+    <div><dt>Authors</dt><dd><span>Mark</span></dd></div>
+    <div><dt>Pull request</dt><dd><a href="https://github.com/bento-js/bento/pull/268">#268</a></dd></div>
+    <div><dt>Issues</dt><dd><a href="https://github.com/bento-js/bento/issues/170">https://github.com/bento-js/bento/issues/170</a></dd></div>
+  </dl>
+</aside>
+
+<h2 id="summary">Summary <a class="heading-anchor" href="#summary" aria-label="Link to this section" data-pagefind-ignore>#</a></h2>
+<p>Remove Bento&rsquo;s built-in task runner: the <code>bento_task</code> crate, <code>package.json</code> <code>tasks</code> parsing, <code>bento run &lt;task-name&gt;</code>, and <code>BENTO_ENV_FILE_KEYS</code>. <code>bento run</code> executes source files only, leaving task orchestration to whichever task runner a project chooses.</p>
+<h2 id="motivation">Motivation <a class="heading-anchor" href="#motivation" aria-label="Link to this section" data-pagefind-ignore>#</a></h2>
+<p>Bento currently owns a task runner in <code>crates/bento_task</code> (~1,280 lines of source and ~1,225 lines of tests, plus CLI dispatch, manifest validation, target selection, and a dedicated guide) so <code>bento run &lt;name&gt;</code> can execute <code>package.json</code> <code>tasks</code> graphs. In practice, dedicated task runners—such as Mise, which Bento&rsquo;s own repository and author already use—coordinate toolchains, environments, and task graphs without coupling task orchestration to the JavaScript runtime.</p>
+<p>Owning a second task runner inside Bento adds substantial maintenance and compatibility surface without adding runtime value:</p>
+<ul>
+<li><strong>Shell-parsing liability.</strong> Because an outer task launch loads <code>.env</code> files before running <code>/bin/sh -c</code>, <code>bento_task</code> statically lexes POSIX shell words, <code>export</code>/<code>readonly</code>, <code>env -S</code>, <code>command</code>/<code>builtin</code>/<code>exec</code>/<code>nohup</code>, line continuations, and here-documents just to guess which environment variables a shell command reassigned before a nested <code>bento</code> launch (<code>BENTO_ENV_FILE_KEYS</code>). Two open defects (<a href="https://github.com/bento-js/bento/issues/242">#242</a>, <a href="https://github.com/bento-js/bento/issues/243">#243</a>) already sit in that heuristic, and no static lexer can match <code>/bin/sh</code> across <code>eval</code>, sourced scripts, or arbitrary wrapper utilities.</li>
+<li><strong>Bespoke manifest vocabulary.</strong> Top-level <code>tasks</code> in <code>package.json</code> is not a standard JavaScript ecosystem field—neither <code>scripts</code> (used by npm, pnpm, Bun, and <code>node --run</code>) nor an external task runner&rsquo;s own configuration. Furthermore, <code>Manifest::read</code> rejects any <code>package.json</code> whose <code>tasks</code> field is not a JSON object, even when <code>bento install</code> or <code>bento run server.ts</code> never runs a task.</li>
+<li><strong>Target ambiguity.</strong> <code>bento run &lt;target&gt;</code> checks <code>package.json</code> <code>tasks</code> from the working directory before checking whether <code>&lt;target&gt;</code> is a bare script filename, and switches project-root discovery rules depending on whether <code>&lt;target&gt;</code> resolved to a task or a script.</li>
+<li><strong>Roadmap distraction.</strong> Ten open roadmap issues (<a href="https://github.com/bento-js/bento/issues/170">#170</a>–<a href="https://github.com/bento-js/bento/issues/179">#179</a>) commit Bento to building task caching, file tasks, task-specific environments, automatic dependency installation, complex dependency graphs, and monorepo workspace tasks—features dedicated task runners already provide.</li>
+</ul>
+<p>There is no clean workaround while the feature remains in Bento: every change to CLI flags, permissions, environment loading, or documentation must continue to design, test, and explain task-runner interactions alongside the runtime.</p>
+<h2 id="domain-grounding">Domain grounding <a class="heading-anchor" href="#domain-grounding" aria-label="Link to this section" data-pagefind-ignore>#</a></h2>
+<h3 id="established-context">Established context <a class="heading-anchor" href="#established-context" aria-label="Link to this section" data-pagefind-ignore>#</a></h3>
+<ul>
+<li>Dedicated task runners (<code>make</code>, <code>just</code>, <a href="https://mise.jdx.dev/tasks/">Mise</a>, <code>pnpm run</code>, <code>nx</code>, <code>turbo</code>) solve task orchestration independently of any single language runtime. Mise, which Bento&rsquo;s own repository uses, supports <code>depends</code>, sequential command arrays, argument forwarding, per-task <code>env</code>, file-input/output caching (<code>sources</code>/<code>outputs</code>), monorepo task discovery, and <code>PATH</code> injection (such as <code>_.path = [&quot;{{config_root}}/node_modules/.bin&quot;]</code>).</li>
+<li>Node.js separates application execution (<code>node [options] script.js [arguments]</code>) from task orchestration; even its minimal <a href="https://nodejs.org/api/cli.html#--run"><code>node --run</code></a> flag is a separate option over standard <code>package.json</code> <code>scripts</code> rather than a dependency-graph engine mixed into positional file execution.</li>
+<li><code>package.json</code> has no cross-ecosystem standard for a top-level <code>tasks</code> object; leaving task configuration to the user&rsquo;s chosen task runner avoids maintaining a Bento-only manifest dialect, and Bento itself has zero coupling to which task runner invokes it.</li>
+<li>Under <code>proposal.0003</code> (approved for implementation on <a href="https://github.com/bento-js/bento/pull/259">PR #259</a>), <code>bento run</code> is unrestricted by default, <code>--permission</code> opts into Node&rsquo;s permission model, and restricted guest subprocesses inherit <code>BENTO_PERMISSION_CEILING</code> (renamed from <code>BENTO_GRANT_CEILING</code>). Task commands are no longer needed as an escape hatch to spawn tools or servers.</li>
+</ul>
+<h3 id="relevant-constraints-and-principles">Relevant constraints and principles <a class="heading-anchor" href="#relevant-constraints-and-principles" aria-label="Link to this section" data-pagefind-ignore>#</a></h3>
+<ul>
+<li><code>VISION.md</code> centers Bento on &ldquo;an embeddable capability and development tooling a set of cooperating services around it,&rdquo; and states in its principles and non-goals: &ldquo;Own the integration, not every dependency&rdquo; and &ldquo;Not a new package ecosystem&hellip; Bento-specific configuration should be the exception, not a new universe of manifests.&rdquo; A general-purpose shell task runner neither shares the runtime&rsquo;s module graph nor benefits from running in-process.</li>
+<li><code>VISION.md</code> currently lists a &ldquo;task execution interface&rdquo; in its Minimum Viable Product and mentions tasks in its introduction, and <code>ARCHITECTURE.md</code> lists <code>bento_task</code> and <code>package.json</code> <code>tasks</code>. Removing the task runner narrows Bento&rsquo;s product boundary, so completion updates <code>VISION.md</code> and <code>ARCHITECTURE.md</code> to match.</li>
+<li>This proposal assumes <code>proposal.0003</code> (<a href="https://github.com/bento-js/bento/pull/259">PR #259</a>) merges before implementation begins, and preserves the permission ceiling mechanism (<code>BENTO_GRANT_CEILING</code> on <code>main</code>, <code>BENTO_PERMISSION_CEILING</code> after <code>proposal.0003</code>) for nested <code>bento</code> processes.</li>
+</ul>
+<h3 id="quality-bar">Quality bar <a class="heading-anchor" href="#quality-bar" aria-label="Link to this section" data-pagefind-ignore>#</a></h3>
+<ul>
+<li><code>bento run</code> has one unambiguous contract: executing a JavaScript, TypeScript, JSX, or TSX file in Bento&rsquo;s runtime.</li>
+<li>Zero task-runner code, shell-assignment heuristics, <code>BENTO_ENV_FILE_KEYS</code> plumbing, or <code>package.json</code> <code>tasks</code> schema coupling remains in the workspace.</li>
+<li>Bento has no runtime or CLI dependency on Mise or any other task runner, while the Remix guest-book fixture&rsquo;s own developer workflow continues to run end to end through its <code>mise.toml</code> tasks calling <code>bento</code> and local package tools directly.</li>
+</ul>
+<h3 id="remaining-uncertainty">Remaining uncertainty <a class="heading-anchor" href="#remaining-uncertainty" aria-label="Link to this section" data-pagefind-ignore>#</a></h3>
+<p>None.</p>
+<h2 id="existing-baseline">Existing baseline <a class="heading-anchor" href="#existing-baseline" aria-label="Link to this section" data-pagefind-ignore>#</a></h2>
+<p>Today on <code>main</code>, task execution spans four layers:</p>
+<ol>
+<li><strong><code>bento_workspace</code>:</strong> <code>Manifest</code> parses top-level <code>tasks</code> from <code>package.json</code> and rejects non-object <code>tasks</code> (<code>ManifestProblem::InvalidTasks</code>). <code>select_target</code> resolves <code>bento run &lt;target&gt;</code> to either <code>Target::Task</code> or <code>Target::Script</code>, giving exact task names precedence over same-named files without extensions or path separators. <code>provenance.rs</code> implements <code>BENTO_ENV_FILE_KEYS</code> (64-bit FNV-1a value fingerprints) so an outer task launch&rsquo;s <code>.env</code> values can be overridden by a nested watch launch&rsquo;s <code>.env.&lt;mode&gt;</code>.</li>
+<li><strong><code>bento_task</code>:</strong> Validates task shapes (<code>string</code>, <code>string[]</code>, <code>{ command?, dependsOn? }</code>) and cycle-free dependency plans (<code>Plan</code>), analyses shell commands for variable assignments (<code>assignments.rs</code>, <code>env_arguments.rs</code>, <code>shell_words.rs</code>, <code>here_document.rs</code>), prepends a temporary symlink directory for the current <code>bento</code> binary plus <code>&lt;root&gt;/node_modules/.bin</code> to <code>PATH</code>, injects <code>BENTO_GRANT_CEILING</code> and <code>BENTO_ENV_FILE_KEYS</code>, spawns <code>/bin/sh -c</code> in a dedicated process group, and forwards <code>SIGINT</code>/<code>SIGTERM</code> with a 10-second <code>SIGKILL</code> grace period.</li>
+<li><strong><code>bento_cli</code>:</strong> <code>arguments.rs</code> advertises <code>&lt;script-path | task-name&gt;</code>, <code>run.rs</code> branches on <code>Target</code>, <code>task.rs</code> enforces <code>--</code> before task arguments and drives <code>TaskRunner</code>, and <code>error.rs</code> formats <code>PlanError</code>, <code>TaskError</code>, <code>WatchedTask</code>, and <code>TaskArgumentsWithoutSeparator</code>.</li>
+<li><strong>Fixture and docs:</strong> <code>fixtures/remix-guest-book/package.json</code> defines <code>dev</code>, <code>start</code>, <code>test</code>, <code>fmt</code>, <code>lint</code>, <code>typecheck</code>, <code>check</code>, <code>check:fix</code>, and <code>db:*</code> under <code>tasks</code>. <code>guides/tasks-and-environment.md</code> documents both task execution and <code>.env</code> loading.</li>
+</ol>
+<p>Worth keeping:</p>
+<ul>
+<li><code>Project::for_script</code> and <code>Project::for_directory</code> (still used by <code>bento install</code> and tests).</li>
+<li><code>Manifest</code> reading <code>type</code> and <code>devEngines.packageManager</code>, ignoring unknown fields in <code>package.json</code>.</li>
+<li><code>LaunchEnvironment::load</code> reading <code>.env</code>, <code>.env.&lt;mode&gt;</code>, and <code>.env.local</code> from the script&rsquo;s project root beneath inherited process variables, with watch mode defaulting <code>NODE_ENV</code> to <code>development</code>.</li>
+<li>Permission ceiling decoding and narrowing (<code>BENTO_GRANT_CEILING</code> / <code>BENTO_PERMISSION_CEILING</code>), which <code>proposal.0003</code> (<a href="https://github.com/bento-js/bento/pull/259">PR #259</a>) uses when restricted guest instances spawn child processes.</li>
+<li><code>error::shell_status</code> in <code>bento_cli</code>, which <code>bento install</code> still uses to report <code>pnpm</code> exit statuses.</li>
+</ul>
+<p>Incidental and removed by this proposal:</p>
+<ul>
+<li>The entire <code>bento_task</code> crate.</li>
+<li><code>Manifest::tasks</code> and <code>ManifestProblem::InvalidTasks</code>.</li>
+<li><code>Target</code>, <code>Selection</code>, <code>TargetError</code>, and <code>select_target</code> in <code>bento_workspace</code>.</li>
+<li><code>provenance.rs</code>, <code>FILE_KEYS_ENV</code> (<code>BENTO_ENV_FILE_KEYS</code>), <code>InvalidFileKeys</code>, <code>EnvironmentError::FileKeys</code>, and <code>LaunchEnvironment::file_keys_value</code>.</li>
+<li>Task dispatch, task-specific CLI errors, and task-runner wording in <code>bento_cli</code>.</li>
+</ul>
+<h2 id="proposed-solution">Proposed solution <a class="heading-anchor" href="#proposed-solution" aria-label="Link to this section" data-pagefind-ignore>#</a></h2>
+<p>Remove task orchestration from Bento and let the user choose their project task runner independent of Bento. <code>bento run</code> takes a script path and its arguments, discovers the enclosing project from the script&rsquo;s location, loads <code>.env</code> files for that launch, and runs the script in Bento&rsquo;s runtime:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">bento run [OPTIONS] [--watch] &lt;script-path&gt; [args...]
+</span></span><span class="line"><span class="cl">bento install [--frozen-lockfile]</span></span></code></pre></div><p>Bento does not read or privilege any task runner&rsquo;s configuration. A project coordinates workflows such as database migrations, formatting, linting, type checking, or watch servers with whatever tool its author prefers—<code>pnpm</code>, <code>just</code>, <code>make</code>, shell scripts, or Mise. In this repository&rsquo;s Remix guest-book fixture, <code>mise.toml</code> defines those tasks and invokes <code>bento</code> alongside package tools:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-toml" data-lang="toml"><span class="line"><span class="cl"><span class="p">[</span><span class="nx">env</span><span class="p">]</span>
+</span></span><span class="line"><span class="cl"><span class="nx">_</span><span class="p">.</span><span class="nx">path</span> <span class="p">=</span> <span class="p">[</span><span class="s2">&#34;{{config_root}}/node_modules/.bin&#34;</span><span class="p">]</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl"><span class="p">[</span><span class="nx">tasks</span><span class="p">.</span><span class="s2">&#34;db:migrate&#34;</span><span class="p">]</span>
+</span></span><span class="line"><span class="cl"><span class="nx">run</span> <span class="p">=</span> <span class="s2">&#34;remix db migrate&#34;</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl"><span class="p">[</span><span class="nx">tasks</span><span class="p">.</span><span class="nx">dev</span><span class="p">]</span>
+</span></span><span class="line"><span class="cl"><span class="nx">depends</span> <span class="p">=</span> <span class="p">[</span><span class="s2">&#34;db:migrate&#34;</span><span class="p">]</span>
+</span></span><span class="line"><span class="cl"><span class="nx">run</span> <span class="p">=</span> <span class="s2">&#34;bento run --watch server.ts&#34;</span></span></span></code></pre></div><h2 id="detailed-design">Detailed design <a class="heading-anchor" href="#detailed-design" aria-label="Link to this section" data-pagefind-ignore>#</a></h2>
+<h3 id="cli-command-line-and-target-resolution">CLI command line and target resolution <a class="heading-anchor" href="#cli-command-line-and-target-resolution" aria-label="Link to this section" data-pagefind-ignore>#</a></h3>
+<ul>
+<li><code>bento run</code> accepts a <code>&lt;script-path&gt;</code> (value name <code>SCRIPT</code> in <code>--help</code>) followed by optional script arguments:
+<ul>
+<li><code>Cli</code> about text changes from &ldquo;Run TypeScript applications and project tasks.&rdquo; to &ldquo;Run TypeScript and JavaScript applications.&rdquo;</li>
+<li><code>Command::Run</code> help text changes to &ldquo;Run a JavaScript or TypeScript source file&rdquo;.</li>
+<li><code>RunArguments</code> positional help text names the script path and its trailing arguments without mentioning tasks or <code>--</code> task separators.</li>
+</ul>
+</li>
+<li>Every word after <code>&lt;script-path&gt;</code> is passed verbatim to the guest script in <code>process.argv.slice(2)</code>, including a leading <code>--</code> when given.</li>
+<li><code>&lt;script-path&gt;</code> is resolved relative to the invocation directory (<code>env::current_dir()</code>), never looked up in <code>package.json</code> <code>tasks</code> or <code>scripts</code>, and never executed as a shell command:
+<ul>
+<li><code>Launch::prepare</code> resolves the inherited permission ceiling and validates CLI permission flags before touching <code>&lt;script-path&gt;</code> or reading <code>package.json</code>, so malformed or wider-than-ceiling flags fail closed with status <code>1</code> before any filesystem target lookup or guest execution.</li>
+<li>Once permission flags are valid, <code>Project::for_script(&amp;invocation_directory.join(script))</code> locates the script and its enclosing <code>package.json</code>. If <code>&lt;script-path&gt;</code> does not exist or is not a regular file (after following symlinks), <code>bento run</code> exits with status <code>1</code> and reports <code>error: no script file at &lt;path&gt;</code> before loading <code>.env</code> files or starting V8.</li>
+</ul>
+</li>
+<li><code>bento run --watch &lt;script-path&gt;</code> watches and restarts the script as it does today. <code>CliError::WatchedTask</code> and <code>CliError::TaskArgumentsWithoutSeparator</code> are removed because every target is a script.</li>
+</ul>
+<h3 id="workspace-crate-bento_workspace">Workspace crate (<code>bento_workspace</code>) <a class="heading-anchor" href="#workspace-crate-bento_workspace" aria-label="Link to this section" data-pagefind-ignore>#</a></h3>
+<ul>
+<li>Delete <code>crates/bento_task</code> from the filesystem, workspace <code>Cargo.toml</code> dependencies, <code>crates/bento_cli/Cargo.toml</code>, and <code>.agents/commit-scopes</code> (removing the <code>tasks</code> commit scope).</li>
+<li>In <code>bento_workspace</code>:
+<ul>
+<li>Remove <code>target.rs</code> (<code>Target</code>, <code>Selection</code>, <code>TargetError</code>, <code>select_target</code>).</li>
+<li>Remove <code>tasks</code> from <code>Manifest</code> and <code>InvalidTasks</code> from <code>ManifestProblem</code>. <code>Manifest::read</code> ignores any <code>tasks</code> field in <code>package.json</code>, regardless of its JSON type, just as it ignores <code>scripts</code> and other fields Bento does not act on.</li>
+<li>Remove <code>provenance.rs</code>, <code>FILE_KEYS_ENV</code>, <code>InvalidFileKeys</code>, <code>EnvironmentError::FileKeys</code>, and <code>LaunchEnvironment::file_keys_value</code>. <code>LaunchEnvironment::load</code> treats every variable in <code>inherited</code> as an inherited process variable that overrides <code>.env</code>, <code>.env.&lt;mode&gt;</code>, and <code>.env.local</code>. <code>BENTO_ENV_FILE_KEYS</code> in the process environment has no special meaning and is neither parsed nor stripped by <code>bento_workspace</code>.</li>
+<li>Retain <code>LaunchEnvironment::file_keys()</code> so callers (including <code>proposal.0003</code>&rsquo;s restricted-environment filter) can inspect which keys in <code>vars()</code> came from <code>.env</code> files rather than inherited process variables.</li>
+</ul>
+</li>
+</ul>
+<h3 id="permission-ceiling-preservation">Permission ceiling preservation <a class="heading-anchor" href="#permission-ceiling-preservation" aria-label="Link to this section" data-pagefind-ignore>#</a></h3>
+<ul>
+<li>Keep the inherited ceiling check in <code>bento_host</code> and <code>bento_cli</code> (<code>BENTO_GRANT_CEILING</code> on <code>main</code>, renamed <code>BENTO_PERMISSION_CEILING</code> by <code>proposal.0003</code> on <a href="https://github.com/bento-js/bento/pull/259">PR #259</a>).</li>
+<li>Because Bento no longer runs tasks, nothing in <code>bento_cli</code> sets the ceiling for task commands; under <code>proposal.0003</code>, restricted runtime instances set <code>BENTO_PERMISSION_CEILING</code> on child processes they spawn, and nested <code>bento run</code> invocations continue to read and enforce it.</li>
+<li>CLI tests that exercise ceiling inheritance and narrowing pass the ceiling environment variable directly to <code>bento run &lt;script&gt;</code> (or spawn a child <code>bento</code> from a guest script once <code>proposal.0003</code> lands) rather than going through a <code>package.json</code> task.</li>
+</ul>
+<h3 id="remix-guest-book-fixture-fixturesremix-guest-book">Remix guest-book fixture (<code>fixtures/remix-guest-book</code>) <a class="heading-anchor" href="#remix-guest-book-fixture-fixturesremix-guest-book" aria-label="Link to this section" data-pagefind-ignore>#</a></h3>
+<ul>
+<li>Remove the top-level <code>&quot;tasks&quot;</code> object from <code>fixtures/remix-guest-book/package.json</code>. Keep <code>&quot;scripts&quot;</code>, <code>&quot;dependencies&quot;</code>, <code>&quot;devDependencies&quot;</code>, <code>&quot;imports&quot;</code>, <code>&quot;devEngines&quot;</code>, <code>&quot;engines&quot;</code>, <code>pnpm-lock.yaml</code>, and <code>pnpm-workspace.yaml</code> unchanged.</li>
+<li>Add <code>fixtures/remix-guest-book/mise.toml</code> as that fixture&rsquo;s chosen task runner configuration (matching Bento&rsquo;s own repository tooling, without giving Mise any special status inside Bento):
+<ul>
+<li>Add <code>{{config_root}}/node_modules/.bin</code> to <code>PATH</code> via <code>[env]</code> <code>_.path = [&quot;{{config_root}}/node_modules/.bin&quot;]</code>.</li>
+<li>Define the tasks previously under <code>package.json</code> <code>tasks</code>:
+<ul>
+<li><code>db:migrate</code> (<code>remix db migrate</code>), <code>db:reset</code> (<code>remix db reset --force</code>), <code>db:rollback</code> (<code>remix db rollback</code>), <code>db:status</code> (<code>remix db status</code>).</li>
+<li><code>dev</code> (<code>depends = [&quot;db:migrate&quot;]</code>, <code>run = &quot;bento run --watch server.ts&quot;</code>).</li>
+<li><code>start</code> (<code>run = &quot;bento run server.ts&quot;</code>).</li>
+<li><code>test</code> (<code>run = &quot;NODE_ENV=test remix test&quot;</code>).</li>
+<li><code>fmt</code> (<code>run = &quot;oxfmt&quot;</code>), <code>lint</code> (<code>run = &quot;oxlint --fix&quot;</code>), <code>typecheck</code> (<code>run = &quot;tsc&quot;</code>).</li>
+<li><code>check</code> (<code>run = [&quot;oxfmt --check&quot;, &quot;oxlint&quot;, &quot;tsc&quot;]</code>).</li>
+<li><code>check:fix</code> (<code>run = [&quot;oxfmt&quot;, &quot;oxlint --fix&quot;, &quot;tsc&quot;]</code>, run sequentially rather than via parallel <code>depends</code> because <code>oxfmt</code> and <code>oxlint --fix</code> rewrite the same source files).</li>
+</ul>
+</li>
+</ul>
+</li>
+<li>Update <code>fixtures/remix-guest-book/ATTRIBUTION.md</code> to record that <code>package.json</code> dropped the Bento-specific <code>tasks</code> block and <code>mise.toml</code> was added for task coordination, while keeping the imported <code>remix@3.0.0</code> dependency graph and lockfile byte-for-byte identical.</li>
+<li>Update <code>fixtures/remix-guest-book/README.md</code> to show <code>bento run --watch server.ts</code>, <code>bento run server.ts</code>, and <code>mise run &lt;task&gt;</code> instead of <code>bento run &lt;task&gt;</code>.</li>
+<li>Update <code>crates/bento_cli/tests/fixture.rs</code> so Bento&rsquo;s CLI integration tests exercise <code>bento run server.ts</code>, <code>bento run --watch server.ts</code>, <code>.env</code> / <code>.env.development</code> loading on <code>bento run</code>, and <code>bento install --frozen-lockfile</code> directly, plus a check that <code>mise run check</code> and <code>mise run db:migrate</code> succeed in the installed fixture copy.</li>
+</ul>
+<h3 id="documentation-architecture-vision-and-roadmap-cleanup">Documentation, architecture, vision, and roadmap cleanup <a class="heading-anchor" href="#documentation-architecture-vision-and-roadmap-cleanup" aria-label="Link to this section" data-pagefind-ignore>#</a></h3>
+<ul>
+<li>Rename <code>guides/tasks-and-environment.md</code> to <code>guides/environment-files.md</code> (<code>id: guide.environment-files</code>, <code>title: Environment Files</code>, <code>describes: [proposal.0001, proposal.0002, proposal.0003, proposal.0004]</code>), covering <code>.env</code>, <code>.env.&lt;mode&gt;</code>, <code>.env.local</code>, mode selection, precedence, watch-mode <code>NODE_ENV=development</code>, and secret redaction in syntax diagnostics, with all task-runner and <code>BENTO_ENV_FILE_KEYS</code> sections removed.</li>
+<li>Update <code>guides/running-with-bento.md</code>, <code>guides/installing-dependencies.md</code>, <code>guides/typescript-and-jsx.md</code>, <code>guides/node-compatibility.md</code>, <code>guides/prompt-api.md</code>, <code>README.md</code>, and <code>ARCHITECTURE.md</code> to remove <code>bento_task</code>, <code>package.json</code> <code>tasks</code>, <code>bento run &lt;task&gt;</code>, and <code>BENTO_ENV_FILE_KEYS</code>. User-facing guides describe invoking <code>bento</code> and package tools directly or from the user&rsquo;s preferred task runner rather than prescribing Mise; repository and fixture docs (<code>README.md</code>, <code>fixtures/remix-guest-book/README.md</code>) show the <code>mise run</code> commands those projects actually configure.</li>
+<li>During Phase 5 completion (per <code>PROCESS.md</code>), update <code>VISION.md</code> to remove task execution from the introduction and Minimum Viable Product and add a revision-history entry for <code>proposal.0004</code>.</li>
+<li>Close the superseded GitHub issues when this proposal ships: roadmap issues <a href="https://github.com/bento-js/bento/issues/170">#170</a>–<a href="https://github.com/bento-js/bento/issues/179">#179</a> and <code>bento_task</code> bug issues <a href="https://github.com/bento-js/bento/issues/242">#242</a> and <a href="https://github.com/bento-js/bento/issues/243">#243</a>.</li>
+</ul>
+<h2 id="compatibility">Compatibility <a class="heading-anchor" href="#compatibility" aria-label="Link to this section" data-pagefind-ignore>#</a></h2>
+<p>This is an intentional breaking change to Bento&rsquo;s CLI, <code>bento_workspace</code> Rust API, and project manifest handling. No stored user data is affected.</p>
+<ul>
+<li><strong>CLI:</strong> <code>bento run &lt;task-name&gt;</code> and <code>bento run &lt;task-name&gt; -- &lt;args&gt;</code> no longer look up or execute <code>package.json</code> <code>tasks</code>; <code>bento run &lt;arg&gt;</code> always resolves <code>&lt;arg&gt;</code> as a script file path and fails with <code>no script file at ...</code> when no file exists there. Projects move <code>package.json</code> <code>tasks</code> to their preferred task runner (such as <code>mise.toml</code> or <code>package.json</code> <code>scripts</code>) and pass script paths to <code>bento run</code>.</li>
+<li><strong>Environment variables:</strong> <code>BENTO_ENV_FILE_KEYS</code> is no longer set or interpreted. Each <code>bento run</code> process loads <code>.env</code>, <code>.env.&lt;mode&gt;</code>, and <code>.env.local</code> beneath its inherited process environment; variables already exported in the parent process override <code>.env</code> files as normal.</li>
+<li><strong>Manifest handling:</strong> <code>package.json</code> <code>tasks</code> is ignored rather than parsed or validated. Existing <code>package.json</code> files that still contain a <code>tasks</code> field remain valid and do not fail <code>bento run</code> or <code>bento install</code>.</li>
+<li><strong>Rust crates:</strong> <code>bento_task</code> is deleted. <code>bento_workspace</code> removes <code>Manifest::tasks</code>, <code>ManifestProblem::InvalidTasks</code>, <code>Target</code>, <code>Selection</code>, <code>TargetError</code>, <code>select_target</code>, <code>FILE_KEYS_ENV</code>, <code>InvalidFileKeys</code>, <code>EnvironmentError::FileKeys</code>, and <code>LaunchEnvironment::file_keys_value</code>.</li>
+<li><strong>Earlier proposals:</strong> Replaces the task-runner and <code>BENTO_ENV_FILE_KEYS</code> portions of <a href="/bento/pr-preview/pr-282/proposals/0001-embeddable-typescript-runtime/">proposal 0001</a> and the task-command ceiling/environment references in <a href="/bento/pr-preview/pr-282/proposals/0002-web-prompt-api/">proposal 0002</a> and <code>proposal.0003</code> (<a href="https://github.com/bento-js/bento/pull/259">PR #259</a>). None of those proposals is superseded as a whole.</li>
+</ul>
+<h2 id="implications-on-adoption">Implications on adoption <a class="heading-anchor" href="#implications-on-adoption" aria-label="Link to this section" data-pagefind-ignore>#</a></h2>
+<p>Projects using <code>bento run &lt;task&gt;</code> move task definitions to whichever task runner they already use (or invoke <code>bento run &lt;script&gt;</code> directly). Bento imposes no task-runner requirement on adopters; Mise is used in this repository and its guest-book fixture only as the author&rsquo;s choice for those projects. Removing <code>bento_task</code> shrinks the Rust workspace by one crate and removes <code>/bin/sh</code> process-group orchestration and shell-lexing code from the CLI binary. Reverting the change would only require restoring the deleted crate and <code>tasks</code> manifest field; no persistent state changes.</p>
+<h2 id="scope">Scope <a class="heading-anchor" href="#scope" aria-label="Link to this section" data-pagefind-ignore>#</a></h2>
+<ul>
+<li>Delete <code>crates/bento_task</code> and all task-runner modules, errors, and tests in <code>bento_cli</code> and <code>bento_workspace</code>.</li>
+<li>Simplify <code>bento run</code> target handling to script paths only (<code>Project::for_script</code>).</li>
+<li>Remove <code>Manifest::tasks</code>, <code>ManifestProblem::InvalidTasks</code>, and <code>BENTO_ENV_FILE_KEYS</code> provenance tracking from <code>bento_workspace</code>.</li>
+<li>Migrate <code>fixtures/remix-guest-book</code> from <code>package.json</code> <code>tasks</code> to <code>mise.toml</code>, updating its <code>README.md</code>, <code>ATTRIBUTION.md</code>, and integration tests.</li>
+<li>Replace <code>guides/tasks-and-environment.md</code> with <code>guides/environment-files.md</code> and update all guides, <code>README.md</code>, <code>ARCHITECTURE.md</code>, and <code>.agents/commit-scopes</code>.</li>
+<li>Close GitHub issues <code>#170</code>–<code>#179</code>, <code>#242</code>, and <code>#243</code> upon completion, and update <code>VISION.md</code> in Phase 5.</li>
+</ul>
+<h3 id="out-of-scope">Out of scope <a class="heading-anchor" href="#out-of-scope" aria-label="Link to this section" data-pagefind-ignore>#</a></h3>
+<ul>
+<li>Running <code>package.json</code> <code>scripts</code> from Bento (for example, a <code>node --run</code> equivalent). Task and script orchestration belongs to the user&rsquo;s chosen task runner or package manager.</li>
+<li>Accepting Node&rsquo;s CLI flags or <code>package.json</code> bin executables directly as <code>node</code> (<a href="https://github.com/bento-js/bento/issues/260">#260</a>).</li>
+<li>Changing <code>.env</code> file syntax, mode precedence, or adding Node-style <code>--env-file</code> flags (<a href="https://github.com/bento-js/bento/issues/180">#180</a>).</li>
+<li>Changing the permission model or child-process permission ceilings established by <code>proposal.0003</code> (<a href="https://github.com/bento-js/bento/pull/259">PR #259</a>).</li>
+</ul>
+<h2 id="preview">Preview <a class="heading-anchor" href="#preview" aria-label="Link to this section" data-pagefind-ignore>#</a></h2>
+<ul>
+<li>Artifact: the macOS arm64 <code>bento</code> executable archive that CI publishes for this pull request, together with the updated documentation preview on <code>gh-pages</code> and <code>fixtures/remix-guest-book/mise.toml</code>.</li>
+<li>Reason: <code>bento</code> is a CLI and documentation repository. Installing the CI-built <code>bento</code> binary lets the reviewer verify that <code>bento run server.ts</code> and <code>bento run --watch server.ts</code> work, that <code>bento run dev</code> fails cleanly as a missing file rather than running a shell or task, that <code>mise run dev</code> and <code>mise run check</code> work inside <code>fixtures/remix-guest-book</code>, and that the rendered <code>Environment Files</code> and <code>Running with Bento</code> guides match the CLI&rsquo;s behavior.</li>
+</ul>
+<h2 id="policies-and-decisions-checked">Policies and decisions checked <a class="heading-anchor" href="#policies-and-decisions-checked" aria-label="Link to this section" data-pagefind-ignore>#</a></h2>
+<ul>
+<li><code>policy.0001</code> (prefer VoidZero crates): unaffected. Removing <code>bento_task</code> adds no crates and touches no JS/TS parsing, transformation, resolution, or bundling role.</li>
+<li><code>decisions/</code>: contains no decision records.</li>
+<li><code>VISION.md</code>: aligns with &ldquo;Own the integration, not every dependency&rdquo; and &ldquo;Not a new package ecosystem,&rdquo; while intentionally narrowing the MVP&rsquo;s &ldquo;task execution interface&rdquo; bullet. Phase 5 updates <code>VISION.md</code> to record that task orchestration is left to external task runners independent of Bento.</li>
+</ul>
+<h2 id="future-directions">Future directions <a class="heading-anchor" href="#future-directions" aria-label="Link to this section" data-pagefind-ignore>#</a></h2>
+<ul>
+<li>Accepting Node&rsquo;s command-line conventions (<a href="https://github.com/bento-js/bento/issues/260">#260</a>) will let external task runners and <code>node_modules/.bin</code> executables invoke Bento in place of <code>node</code> without Bento owning task scheduling itself.</li>
+<li>Built-in commands for Bento&rsquo;s own integrated toolchain (<code>typecheck</code>, <code>fmt</code>, <code>lint</code>, <code>test</code>, <code>dev</code>, <code>build</code>) remain independent CLI subcommands over Bento&rsquo;s shared workspace services rather than shell task-runner entries.</li>
+</ul>
+<h2 id="alternatives-considered">Alternatives considered <a class="heading-anchor" href="#alternatives-considered" aria-label="Link to this section" data-pagefind-ignore>#</a></h2>
+<ul>
+<li><strong>Keep <code>bento run</code> support for <code>package.json</code> <code>scripts</code> (like <code>node --run</code>).</strong> Rejected: external task runners and package managers (<code>pnpm run</code>, <code>npm run</code>, <code>mise run</code>, <code>just</code>) already execute project commands; keeping a second shell runner in <code>bento run</code> retains target ambiguity (<code>bento run build</code> vs <code>./build</code>), process-group management, and shell/PATH edge cases for no runtime benefit.</li>
+<li><strong>Remove CLI task dispatch only, keeping <code>bento_task</code> as an internal crate.</strong> Rejected: nothing else in the workspace uses <code>bento_task</code>, and keeping ~1,280 lines of dead task planning, shell lexing, and process-group code violates the repository&rsquo;s dead-code and maintenance discipline.</li>
+<li><strong>Remove automatic <code>.env</code> loading alongside tasks.</strong> Rejected: loading <code>.env</code>, <code>.env.&lt;mode&gt;</code>, and <code>.env.local</code> for <code>bento run &lt;script&gt;</code> is small, self-contained in <code>bento_workspace</code>, has no shell-parsing edge cases once <code>BENTO_ENV_FILE_KEYS</code> is gone, and is already integrated with <code>proposal.0003</code>&rsquo;s environment permission rules.</li>
+<li><strong>Remove the inherited permission ceiling (<code>BENTO_GRANT_CEILING</code> / <code>BENTO_PERMISSION_CEILING</code>) as well.</strong> Rejected: <code>proposal.0003</code> uses <code>BENTO_PERMISSION_CEILING</code> to bound nested <code>bento</code> launches spawned via <code>node:child_process</code> from restricted guest instances. Keeping the ceiling check preserves that invariant cleanly.</li>
+<li><strong>Leave the unused <code>tasks</code> block in <code>fixtures/remix-guest-book/package.json</code>.</strong> Rejected: replacing <code>tasks</code> with <code>mise.toml</code> in the guest-book fixture keeps the fixture&rsquo;s developer tasks runnable with the repository&rsquo;s existing task runner rather than leaving dead Bento-only configuration behind.</li>
+</ul>
+<h2 id="open-questions">Open questions <a class="heading-anchor" href="#open-questions" aria-label="Link to this section" data-pagefind-ignore>#</a></h2>
+<p>None.</p>
+
+<p class="source-link" data-pagefind-ignore><a href="https://github.com/bento-js/bento/blob/main/proposals/0004-remove-task-runner.md">View source</a></p>
+
+  </article>
+<aside class="toc" aria-label="On this page">
+  <p class="toc__title">On this page</p>
+  <nav id="TableOfContents">
+  <ul>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#motivation">Motivation</a></li>
+    <li><a href="#domain-grounding">Domain grounding</a>
+      <ul>
+        <li><a href="#established-context">Established context</a></li>
+        <li><a href="#relevant-constraints-and-principles">Relevant constraints and principles</a></li>
+        <li><a href="#quality-bar">Quality bar</a></li>
+        <li><a href="#remaining-uncertainty">Remaining uncertainty</a></li>
+      </ul>
+    </li>
+    <li><a href="#existing-baseline">Existing baseline</a></li>
+    <li><a href="#proposed-solution">Proposed solution</a></li>
+    <li><a href="#detailed-design">Detailed design</a>
+      <ul>
+        <li><a href="#cli-command-line-and-target-resolution">CLI command line and target resolution</a></li>
+        <li><a href="#workspace-crate-bento_workspace">Workspace crate (<code>bento_workspace</code>)</a></li>
+        <li><a href="#permission-ceiling-preservation">Permission ceiling preservation</a></li>
+        <li><a href="#remix-guest-book-fixture-fixturesremix-guest-book">Remix guest-book fixture (<code>fixtures/remix-guest-book</code>)</a></li>
+        <li><a href="#documentation-architecture-vision-and-roadmap-cleanup">Documentation, architecture, vision, and roadmap cleanup</a></li>
+      </ul>
+    </li>
+    <li><a href="#compatibility">Compatibility</a></li>
+    <li><a href="#implications-on-adoption">Implications on adoption</a></li>
+    <li><a href="#scope">Scope</a>
+      <ul>
+        <li><a href="#out-of-scope">Out of scope</a></li>
+      </ul>
+    </li>
+    <li><a href="#preview">Preview</a></li>
+    <li><a href="#policies-and-decisions-checked">Policies and decisions checked</a></li>
+    <li><a href="#future-directions">Future directions</a></li>
+    <li><a href="#alternatives-considered">Alternatives considered</a></li>
+    <li><a href="#open-questions">Open questions</a></li>
+  </ul>
+</nav>
+</aside>
+
+</div>
+
+    </main><footer class="site-footer">
+  <span>Bento</span>
+  <a href="https://github.com/bento-js/bento">Repository</a>
+</footer>
+<dialog class="search" aria-label="Search" data-search-base="/bento/pr-preview/pr-282/" data-search-bundle="/bento/pr-preview/pr-282/pagefind/">
+  <div class="search__ui" id="search-ui"></div>
+  <p class="search__unavailable" hidden>Search runs over a built site. Build it with <code>mise run docs:build</code> and serve <code>docs/public</code>.</p>
+</dialog>
+
+  </body>
+</html>
