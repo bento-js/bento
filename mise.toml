@@ -182,10 +182,13 @@ description = "Serve the documentation site with hot reload"
 run = "vitepress dev docs"
 
 [tasks."docs:build"]
-description = "Build the documentation site into docs/.vitepress/dist"
+description = "Build documentation and the public compatibility dashboard"
 # DOCS_BASE sets the site's base path; GitHub Pages and the pull-request previews
 # both serve from a subdirectory, so the workflows set it and a local build does not.
-run = "vitepress build docs"
+run = [
+    "vitepress build docs",
+    'mise run compat:site -- --out ../../docs/.vitepress/dist/compat --base "${DOCS_BASE:-/}compat/"',
+]
 
 [tasks."docs:preview"]
 description = "Serve the built documentation site locally"
@@ -216,3 +219,13 @@ run = "mise run collect --"
 description = "Check the compatibility dashboard and collectors"
 dir = "apps/node-compat"
 run = "mise run check"
+
+[tasks."compat:snapshot"]
+description = "Export safe public compatibility results from the local database"
+dir = "apps/node-compat"
+run = "mise run site:snapshot --"
+
+[tasks."compat:site"]
+description = "Build the static compatibility dashboard for GitHub Pages"
+dir = "apps/node-compat"
+run = "mise run site:build --"

@@ -9,7 +9,15 @@ import { Count, dataTableStyle, TableRegion } from "#app/ui/table.tsx";
 
 import type { InventoryResult, RunSummary } from "../../../lib/model.ts";
 
-export function AvailabilitySummary(handle: Handle<{ summary: RunSummary; action: string }>) {
+export interface AvailabilitySummaryProps {
+    summary: Pick<
+        RunSummary,
+        "recorded" | "available" | "missing" | "typeMismatch" | "inspectionErrors"
+    >;
+    action: string;
+}
+
+export function AvailabilitySummary(handle: Handle<AvailabilitySummaryProps>) {
     return () => {
         let { summary, action } = handle.props;
         let href = (status: string) => withSearch(action, { status });

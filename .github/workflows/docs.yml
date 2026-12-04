@@ -1,11 +1,11 @@
-# Publishes the documentation site from the default branch to the root of `gh-pages`, alongside
-# the per-pull-request previews that live under `pr-preview/`.
+# Publishes documentation and the public compatibility snapshot to `gh-pages`,
+# preserving per-pull-request previews under `pr-preview/`. Pages deploys that branch.
 #
 # PRIVACY
 #
-# This publishes the vision, architecture, record, and guides to the public internet. In a public
-# repository that exposes nothing new, because the same files are already readable there. In a
-# private one it is a leak, and this workflow is the one place that can happen by accident.
+# Only tracked documentation and the validated public compatibility snapshot enter this build.
+# Local SQLite databases, raw diagnostics, and machine paths must never be published.
+# The final Pages deployment has its own public-repository guard in pages.yml.
 #
 # The job is therefore gated on the repository being public. A private repository will skip it
 # rather than publish, and GitHub Pages cannot serve privately outside Enterprise anyway. If your

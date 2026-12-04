@@ -34,7 +34,7 @@ export function FilterForm(handle: Handle<FilterFormProps>) {
             <form action={action} aria-label={label} method="get" mix={formStyle} role="search">
                 <div mix={fieldStyle}>
                     <label htmlFor="filter-module">Module</label>
-                    <select id="filter-module" name="module" value={query.module}>
+                    <select defaultValue={query.module} id="filter-module" name="module">
                         <option value="">All modules</option>
                         {moduleOptions.map(module => (
                             <option key={module} value={module}>
@@ -45,7 +45,7 @@ export function FilterForm(handle: Handle<FilterFormProps>) {
                 </div>
                 <div mix={fieldStyle}>
                     <label htmlFor="filter-status">Status</label>
-                    <select id="filter-status" name="status" value={query.status}>
+                    <select defaultValue={query.status} id="filter-status" name="status">
                         {statuses.map(option => (
                             <option key={option.value} value={option.value}>
                                 {option.label}
@@ -55,7 +55,7 @@ export function FilterForm(handle: Handle<FilterFormProps>) {
                 </div>
                 <div data-grow="true" mix={fieldStyle}>
                     <label htmlFor="filter-search">{searchLabel}</label>
-                    <input id="filter-search" name="q" type="search" value={query.q} />
+                    <input defaultValue={query.q} id="filter-search" name="q" type="search" />
                 </div>
                 <div mix={actionsStyle}>
                     <button type="submit">Apply filters</button>

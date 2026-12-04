@@ -85,6 +85,7 @@ let config = defineConfig<BentoThemeConfig>({
         nav: [
             { text: "Vision", link: "/VISION" },
             { text: "Architecture", link: "/ARCHITECTURE" },
+            { text: "Compatibility", link: "https://bento-js.github.io/bento/compat/" },
             {
                 text: "Decisions",
                 link: sidebar.firstDecisionLink ?? "/decisions/README",

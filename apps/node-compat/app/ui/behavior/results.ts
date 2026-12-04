@@ -4,10 +4,16 @@ import type { ResultQuery } from "#app/ui/query.ts";
 import { containsText } from "#app/ui/query.ts";
 import { OUTCOME_LABELS, OUTCOMES } from "#app/ui/status.tsx";
 
-import type { BehaviorResult, Outcome } from "../../../lib/model.ts";
+import type { BehaviorResult, Execution, Outcome } from "../../../lib/model.ts";
 
 export type CaseStatus = Outcome | "control";
 export type CaseFilter = CaseStatus | "not-passed";
+
+// Only the fields the dashboard filters on, so public snapshot results share these helpers.
+export type CaseResult = Pick<BehaviorResult, "id" | "module"> & {
+    node: Pick<Execution, "status">;
+    bento: Pick<Execution, "status">;
+};
 
 export const CASE_FILTERS: readonly CaseFilter[] = ["not-passed", ...OUTCOMES, "control"];
 
@@ -18,11 +24,11 @@ export const CASE_FILTER_OPTIONS: FilterOption[] = [
     { value: "control", label: "Node control did not pass" },
 ];
 
-export function caseStatus(test: BehaviorResult): CaseStatus {
+export function caseStatus(test: CaseResult): CaseStatus {
     return test.node.status === "passed" ? test.bento.status : "control";
 }
 
-export function matchesCase(test: BehaviorResult, query: ResultQuery<CaseFilter>): boolean {
+export function matchesCase(test: CaseResult, query: ResultQuery<CaseFilter>): boolean {
     if (query.module !== "" && test.module !== query.module) return false;
     if (!containsText(test.id, query.q)) return false;
     let status = caseStatus(test);
@@ -38,7 +44,7 @@ export interface ModuleRow {
     control: number;
 }
 
-export function summarizeModules(results: readonly BehaviorResult[]): ModuleRow[] {
+export function summarizeModules(results: readonly CaseResult[]): ModuleRow[] {
     let rows = new Map<string, ModuleRow>();
     for (let test of results) {
         let row = rows.get(test.module);
@@ -57,6 +63,6 @@ export function summarizeModules(results: readonly BehaviorResult[]): ModuleRow[
     );
 }
 
-export function compareTests(a: BehaviorResult, b: BehaviorResult): number {
+export function compareTests(a: CaseResult, b: CaseResult): number {
     return a.module.localeCompare(b.module) || a.id.localeCompare(b.id);
 }

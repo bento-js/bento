@@ -145,3 +145,5 @@ See [Embedding Bento](embedding-bento.md) for Rust configuration, asynchronous p
 The [local compatibility dashboard](../apps/node-compat/README.md) keeps upstream Node test-file results separate from an inventory of globals and module exports. From the repository root, run `mise run compat:setup`, then `mise run compat:dev`, and open <http://127.0.0.1:4318>. The dashboard's guide explains how to prepare the pinned Node corpus and collect results against a Bento executable.
 
 Runs preserve the test selection, runtime identities, raw failures, and incomplete outcomes in SQLite. A passing export-presence check is not behavioral compatibility, and a filtered test run does not measure the entire Node surface.
+
+The [public dashboard](https://bento-js.github.io/bento/compat/) publishes a static snapshot of these results. It retains module and test-level outcomes, filters, and history while withholding raw output and local paths. The displayed measurement time identifies the tested build; the site does not run tests when you visit it.

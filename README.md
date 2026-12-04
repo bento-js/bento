@@ -67,6 +67,7 @@ To embed the runtime instead, read [Embedding Bento](guides/embedding-bento.md) 
 - [TypeScript and JSX](guides/typescript-and-jsx.md): which `tsconfig.json` settings Bento honors.
 - [Node compatibility](guides/node-compatibility.md): the Node and Web surface exercised so far, and how permissions apply to it.
 - [Local compatibility dashboard](apps/node-compat/README.md): upstream Node behavioral results, API availability, failures, and run history; start with `mise run compat:dev`.
+- [Public compatibility dashboard](https://bento-js.github.io/bento/compat/): published result snapshots with filtering, test details, and history; raw diagnostics remain local.
 - [Embedding Bento](guides/embedding-bento.md): the Rust API, host modules, and lifecycle.
 - [Using the Prompt API](guides/prompt-api.md): the local model permission, text and JSON sessions, cancellation, and Rust reuse.
 - [Guest-book embedding example](guides/guest-book-embedding-example.md): a complete Rust host.
