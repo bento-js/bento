@@ -1,6 +1,6 @@
 ---
 title: A Vision for Bento
-updated: 2026-10-25
+updated: 2026-12-03
 ---
 
 # A Vision for Bento
@@ -13,7 +13,7 @@ JavaScript development has become a collection of capable tools that each mainta
 
 None of these tools is necessarily deficient. The problem is that their boundaries force every host to do the integration again. A development server, a production process, a coding agent, and an iOS app should not need four unrelated answers to what it means to load and execute a TypeScript module.
 
-Bento makes execution an embeddable capability and development tooling a set of cooperating services around it. It combines a Node- and Web-compatible runtime with compilation, type checking, formatting, linting, bundling, testing, dependency management, and tasks. These share a coherent view of the project without requiring every consumer to ship every tool.
+Bento makes execution an embeddable capability and development tooling a set of cooperating services around it. It combines a Node- and Web-compatible runtime with compilation, type checking, formatting, linting, bundling, testing, and dependency management. These share a coherent view of the project without requiring every consumer to ship every tool. Task orchestration stays with whichever task runner a project already uses.
 
 It is for developers who want to run a server, build a web application, or embed scripts in a native host without assembling a new JavaScript environment for each purpose. It is also for software that needs to execute code on someone else's behalf, where the host—not the script—must decide what that code can access.
 
@@ -42,7 +42,7 @@ A Rust library and standalone executable that can, from the same runtime impleme
 - expose a Rust embedding API for module loading, execution, lifecycle management, and host-controlled filesystem, networking, and process capabilities;
 - resolve and install existing npm dependencies using familiar manifests and lockfiles, without requiring installation machinery in an embedded or production runtime;
 - provide integrated type checking, formatting, linting, and bundling, with consistent module resolution and source revisions;
-- provide a development server, test runner, and task execution interface that use those same services rather than treating the runtime as an external subprocess;
+- provide a development server and test runner that use those same services rather than treating the runtime as an external subprocess;
 - produce feature-selected builds, so the development toolchain can be omitted from applications that only need to execute code.
 
 The test is not whether Bento can demonstrate every advertised command. It is whether the same small application can be developed, checked, tested, built, deployed, and embedded without changing its runtime assumptions or creating another integration layer.
@@ -95,3 +95,5 @@ Directions worth considering once the core is proven:
 - **2026-10-10** — Initial vision.
 - **2026-10-12** — [Proposal 0001](proposals/0001-embeddable-typescript-runtime.md) delivered the first runtime. One Rust library and its CLI run a real Remix 3 application from TypeScript, with its npm dependencies, native asset pipeline, and SQLite, on macOS arm64. They also install dependencies through pnpm and provide top-level tasks, environment files, watch restarts, host modules, explicit grants, and lifecycle control. Integrated type checking, formatting, linting, bundling, a test runner, and feature-selected builds remain ahead.
 - **2026-10-25** — [Proposal 0002](proposals/0002-web-prompt-api.md) added the Web Prompt API's text sessions and constrained JSON, backed by Apple's on-device Foundation Models on macOS 27. The engine-independent `bento_prompt` crate serves Rust callers without V8; the CLI enables its native backend by default, library embeddings opt in, and guests need the explicit language-model grant. Other operating systems' model backends remain ahead.
+- **2026-11-27** — [Proposal 0003](proposals/0003-node-permission-model.md) adopted Node 26's permission model. A `bento run` launch is unrestricted unless it passes `--permission`, and Node's `--allow-*` flags, `process.permission`, and denial errors replace Bento's own grant flags. Embedding hosts choose restricted or unrestricted permissions explicitly every time they create a runtime. System information is always available, and guests may start subprocesses when their permissions allow it.
+- **2026-12-03** — [Proposal 0004](proposals/0004-remove-task-runner.md) removed the built-in task runner. `bento run` runs source files only; projects coordinate their workflows with their package manager or whichever task runner they choose, which calls `bento run` for each source file. Environment files, watch restarts, and the inherited permission ceiling for launches a restricted guest starts remain. The MVP no longer includes a task execution interface.

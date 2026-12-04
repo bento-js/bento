@@ -10,13 +10,14 @@ use tempfile::TempDir;
 
 use super::{bento_in, stderr};
 
-/// The grants the fixture's README runs the guest book with.
-pub(crate) const README_GRANTS: [&str; 5] = [
-    "--allow-read",
-    "--allow-write=./db",
+/// The permission flags the fixture's README runs the guest book restricted with.
+pub(crate) const README_PERMISSIONS: [&str; 6] = [
+    "--permission",
+    "--allow-fs-read=*",
+    "--allow-fs-write=./db",
     "--allow-net",
     "--allow-env=PORT,DATABASE_URL,NODE_ENV",
-    "--allow-addons=./node_modules",
+    "--allow-addons",
 ];
 const FIXTURE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../fixtures/remix-guest-book/");
 const SCRATCH: &str = "/tmp/bento-cli/guest-book";
@@ -85,6 +86,18 @@ impl GuestBook {
         assert!(migrated.status.success(), "{}", stderr(&migrated));
     }
 
+    /// `mise <arguments>` in the copy, which trusts the copy's `mise.toml` the way `mise trust`
+    /// would in a checkout. It inherits the test's environment, where `mise` and the Node that
+    /// package tools run under are found.
+    pub(crate) fn mise(&self, arguments: &[&str]) -> Command {
+        let mut command = Command::new("mise");
+        command
+            .args(arguments)
+            .current_dir(&self.root)
+            .env("MISE_TRUSTED_CONFIG_PATHS", self.path("mise.toml"));
+        command
+    }
+
     /// Saves an entry in the migrated database at `relative`, as signing the guest book would.
     pub(crate) fn add_entry(&self, database: &str, name: &str, message: &str) {
         let insert =
@@ -105,7 +118,8 @@ pub(crate) fn tool_path() -> String {
     env::var("PATH").unwrap()
 }
 
-/// `bento run` with the README's grants and `target`.
-pub(crate) fn run_with_readme_grants(target: &str) -> Vec<&str> {
-    [&["run"][..], &README_GRANTS[..], &[target]].concat()
+/// `bento run` restricted to the README's permissions, then `words`: options such as
+/// `--watch`, the script, and its arguments.
+pub(crate) fn run_with_readme_permissions<'a>(words: &[&'a str]) -> Vec<&'a str> {
+    [&["run"][..], &README_PERMISSIONS[..], words].concat()
 }

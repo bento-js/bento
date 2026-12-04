@@ -1,7 +1,6 @@
 ---
 id: guide.installing-dependencies
 title: Installing Dependencies
-describes: [proposal.0001]
 ---
 
 # Installing Dependencies
@@ -10,15 +9,17 @@ describes: [proposal.0001]
 
 `bento install` installs a project's `dependencies` and `devDependencies` by running the project's declared pnpm toolchain in the project root. Bento does not implement a second package manager or lockfile writer: pnpm reads and writes `pnpm-lock.yaml`, including the document that pins pnpm's own version, and applies `pnpm-workspace.yaml`.
 
+[`bento_package`](../crates/bento_package/src/lib.rs) implements the command. [Proposal 0001](../proposals/0001-embeddable-typescript-runtime.md) and [proposal 0004](../proposals/0004-remove-task-runner.md) record how it was introduced and changed.
+
 Installing is a separate step from running. `bento run` never installs packages, resolves new versions, or downloads modules.
 
 ## How to use it
 
 1. Declare pnpm in `package.json`, if the project does not already:
 
-    ```json
-    "devEngines": { "packageManager": { "name": "pnpm", "version": "12" } }
-    ```
+   ```json
+   "devEngines": { "packageManager": { "name": "pnpm", "version": "12" } }
+   ```
 
 2. Make sure `pnpm` is on your `PATH`. Bento looks it up the way your shell does: a relative entry such as `./tools` is taken from the directory you run `bento install` in, and an empty entry means that directory itself. Bento runs the `pnpm` it finds there, and pnpm switches to the version the project pins, which may need registry access the first time.
 3. Run `bento install` anywhere inside the project. Bento finds the nearest `package.json`, runs `pnpm install` in that directory, shows pnpm's output, and exits with pnpm's exit status when the installation fails.
@@ -30,7 +31,7 @@ Bento stops before running anything when `devEngines.packageManager` is missing 
 
 ### Development dependencies
 
-`devDependencies` are always installed, even when `NODE_ENV=production` is set in your environment: Bento runs pnpm with `--production=false`. Project tasks rely on them for formatting, linting, type checking, and migrations.
+`devDependencies` are always installed, even when `NODE_ENV=production` is set in your environment: Bento runs pnpm with `--production=false`. They usually hold the project's package tools for formatting, linting, type checking, and migrations.
 
 ### Build scripts
 
