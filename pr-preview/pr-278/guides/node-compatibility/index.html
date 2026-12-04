@@ -18,6 +18,7 @@
   <nav class="site-header__nav" aria-label="Main">
     <a href="/bento/pr-preview/pr-278/vision/">Vision</a>
     <a href="/bento/pr-preview/pr-278/architecture/">Architecture</a>
+    <a href="/bento/pr-preview/pr-278/compat/">Compatibility</a>
     <a href="/bento/pr-preview/pr-278/guides/" class="is-active">Guides</a>
     <a href="/bento/pr-preview/pr-278/proposals/">Change history</a>
     <a href="/bento/pr-preview/pr-278/policies/">Policies</a>
@@ -156,6 +157,7 @@
 <h2 id="track-compatibility-locally">Track compatibility locally <a class="heading-anchor" href="#track-compatibility-locally" aria-label="Link to this section" data-pagefind-ignore>#</a></h2>
 <p>The <a href="https://github.com/bento-js/bento/blob/main/apps/node-compat/README.md">local compatibility dashboard</a> keeps upstream Node test-file results separate from an inventory of globals and module exports. From the repository root, run <code>mise run compat:setup</code>, then <code>mise run compat:dev</code>, and open <a href="http://127.0.0.1:4318">http://127.0.0.1:4318</a>. The dashboard&rsquo;s guide explains how to prepare the pinned Node corpus and collect results against a Bento executable.</p>
 <p>Runs preserve the test selection, runtime identities, raw failures, and incomplete outcomes in SQLite. A passing export-presence check is not behavioral compatibility, and a filtered test run does not measure the entire Node surface.</p>
+<p>The <a href="https://bento-js.github.io/bento/compat/">production dashboard</a> publishes a static snapshot of these results. It retains module and test-level outcomes, filters, and history while withholding raw output and local paths. The displayed measurement time identifies the tested build; the site does not run tests when you visit it.</p>
 
 <p class="source-link" data-pagefind-ignore><a href="https://github.com/bento-js/bento/blob/main/guides/node-compatibility.md">View source</a></p>
 
