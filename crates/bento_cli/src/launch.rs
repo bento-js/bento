@@ -9,7 +9,7 @@ use bento_host::{
 };
 use bento_workspace::{LaunchEnvironment, LaunchKind, Project};
 
-/// What a launch settles before it runs anything, whether it runs a script or a task.
+/// What a launch settles before it runs its script.
 pub(crate) struct Launch {
     pub project: Project,
     pub permissions: Permissions,
@@ -17,26 +17,31 @@ pub(crate) struct Launch {
 }
 
 impl Launch {
-    /// Resolves `flags` within the ceiling an invoking launch handed down, then loads the
-    /// project's environment files beneath the environment `bento` was started with. `entry`
-    /// is the script the launch runs, which a restricted launch may read without a flag; a
-    /// task launch has none.
+    /// Resolves `flags` within the ceiling an invoking launch handed down, then finds the
+    /// project enclosing `script` and loads its environment files beneath the environment
+    /// `bento` was started with. The flags and the ceiling are checked first, so a malformed
+    /// flag, a flag that asks for more than the ceiling, or an unreadable ceiling fails before
+    /// anything looks at the script or its project. A restricted launch may read `script`
+    /// without a flag.
     pub(crate) fn prepare(
-        project: Project,
+        script: &Path,
         flags: &PermissionFlags,
         invocation_directory: &Path,
         kind: LaunchKind,
-        entry: Option<&Path>,
     ) -> Result<Launch, CliError> {
         let requested = flags.requested(invocation_directory)?;
-        for warning in flags.comma_warnings(entry.is_some()) {
+        if let Some(warning) = flags.comma_warning() {
             eprintln!("warning: {warning}");
         }
         let mut inherited = process_environment::read()?;
         let ceiling = take_ceiling(&mut inherited)?;
+        if let (Some(allowed), Some(ceiling)) = (&requested, &ceiling) {
+            within(allowed, ceiling)?;
+        }
+        let project = Project::for_script(script)?;
         let permissions = match requested {
             None => ceiling.unwrap_or_else(Permissions::unrestricted),
-            Some(allowed) => restricted(allowed, ceiling.as_ref(), entry)?,
+            Some(allowed) => restricted(allowed, ceiling.as_ref(), script)?,
         };
         let environment = LaunchEnvironment::load(project.root(), inherited, kind)?;
         Ok(Launch { project, permissions, environment })
@@ -51,23 +56,25 @@ fn take_ceiling(
     Ok(ceiling.map(|value| Permissions::from_ceiling_value(&value)).transpose()?)
 }
 
-/// The permissions of a launch restricted to `allowed` under `ceiling`, which must hold all of
+/// Fails when `allowed` asks for more than `ceiling` holds.
+fn within(allowed: &PermissionSet, ceiling: &Permissions) -> Result<(), PermissionError> {
+    match ceiling.excess(allowed) {
+        Some(excess) => {
+            let limit = ceiling.describe(excess.permission);
+            Err(PermissionError::Excess { excess, limit })
+        }
+        None => Ok(()),
+    }
+}
+
+/// The permissions of a launch restricted to `allowed` under `ceiling`, which holds all of
 /// them. The launch may also read `entry`, the script it runs, unless its ceiling may not.
 fn restricted(
     allowed: PermissionSet,
     ceiling: Option<&Permissions>,
-    entry: Option<&Path>,
+    entry: &Path,
 ) -> Result<Permissions, PermissionError> {
-    if let Some(ceiling) = ceiling
-        && let Some(excess) = ceiling.excess(&allowed)
-    {
-        let limit = ceiling.describe(excess.permission);
-        return Err(PermissionError::Excess { excess, limit });
-    }
     let permissions = Permissions::restricted(allowed);
-    let Some(entry) = entry else {
-        return Ok(permissions);
-    };
     let entry = canonical_path(entry)
         .map_err(|source| PermissionError::Entry { path: entry.to_owned(), source })?;
     if ceiling.is_none_or(|ceiling| ceiling.holds_path(Permission::FsRead, &entry)) {

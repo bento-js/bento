@@ -1,23 +1,23 @@
 ---
 id: guide.running-with-bento
 title: Running with Bento
-describes: [proposal.0001, proposal.0002, proposal.0003]
+describes: [proposal.0001, proposal.0002, proposal.0003, proposal.0004]
 ---
 
 # Running with Bento
 
 ## What it does
 
-The `bento` command runs your project. `bento run` starts a JavaScript, TypeScript, JSX, or TSX source file, or a task declared in the top-level `tasks` field of `package.json`. `bento install` installs the project's dependencies through its declared pnpm toolchain.
+The `bento` command runs your project. `bento run` starts a JavaScript, TypeScript, JSX, or TSX source file. `bento install` installs the project's dependencies through its declared pnpm toolchain.
 
 A `bento run` command without permission flags is unrestricted, as `node` is: the code it runs can do anything your user can. Running code you do not trust requires `--permission`, which restricts the launch to what its `--allow-*` flags allow. [Control what code may do](#control-what-code-may-do) lists the flags.
 
 ```text
-bento run [--permission] [--allow-*]... [--watch] <script-path | task-name> [args...]
+bento run [--permission] [--allow-*]... [--watch] <script-path> [args...]
 bento install [--frozen-lockfile]
 ```
 
-Bento options go before the target. Everything after the target belongs to the script or task.
+Bento options go before the script path. Everything after the script path belongs to the script.
 
 ## How to use it
 
@@ -29,38 +29,33 @@ Bento is built from this repository for macOS on Apple silicon. The default CLI 
 cargo install --locked --path crates/bento_cli
 ```
 
-This installs the `bento` executable into Cargo's bin directory (`~/.cargo/bin` by default). Running an installed project needs nothing else. Installing dependencies needs pnpm and Node, because `bento install` delegates to the project's declared pnpm, and the package tools a task runs, such as `oxfmt`, `tsc`, or `remix db migrate`, start through their own executables, which may be Node scripts.
+This installs the `bento` executable into Cargo's bin directory (`~/.cargo/bin` by default). Running an installed project needs nothing else. Installing dependencies needs pnpm and Node, because `bento install` delegates to the project's declared pnpm. A project's package tools, such as `oxfmt`, `tsc`, or `remix db migrate`, start through their own executables, which may be Node scripts.
 
 Use `cargo install --locked --path crates/bento_cli --no-default-features` for a backend-free build without the new Foundation Models SDK requirement. The JavaScript `LanguageModel` API remains present but unavailable. See [Using the Prompt API](prompt-api.md) for model readiness, permissions, and Rust reuse.
 
-### Choose what to run
+### Choose the script
 
-Bento decides whether the target is a file or a task:
+`bento run` takes the path of a source file, relative to the directory you run `bento` in: `bento run server.ts`, `bento run ./server.ts`, `bento run scripts/seed.ts`. The path always names a file. Bento never looks it up in `package.json`, never runs a `scripts` entry, and never runs it as a shell command. When nothing is at the path, or the path names a directory, Bento reports `error: no script file at <path>` and runs nothing.
 
-- A target containing `/` is a file: `bento run ./server.ts`, `bento run scripts/seed.ts`.
-- A target with a file extension is a file when that file exists: `bento run server.ts`.
-- Otherwise a task with exactly that name wins, even over a file of the same name.
-- Anything else is an error that names the target. Bento never runs it as a shell command.
+The script's project is the nearest directory, from the script's own directory upward, that holds a `package.json`. Bento reads environment files and packages from there.
 
-A task's project is the nearest directory, from the current one upward, that holds a `package.json`. A script's project is the nearest one from the script's own directory upward. [Tasks and Environment](tasks-and-environment.md) explains how tasks are declared, ordered, and run.
+Bento does not run project tasks. Coordinate work such as migrating a database before starting the server, or running `tsc` and a linter, with your package manager or whichever task runner you prefer, and have it call `bento run` for each source file. For example, `"start": "bento run server.ts"` in the `scripts` of `package.json` runs with `pnpm start`, and `make`, `just`, Mise, or a shell script can run the same command.
 
 ### Pass arguments
 
-Words after a script path are the script's own arguments, passed through unchanged: `bento run server.ts --port 3000`.
-
-Arguments for a task go after `--`, and Bento appends them, shell-quoted, to the task's own command: `bento run test -- --reporter "dot matrix"`. Dependencies never receive them. Bento rejects task arguments without the `--`, so a misplaced option such as `bento run dev --watch` fails instead of being passed on silently. A task that has only `dependsOn`, or an array of commands, has no single command to receive arguments, so it rejects them too. In each case Bento says why and runs nothing.
+Words after the script path are the script's own arguments, passed through unchanged: `bento run server.ts --port 3000`. That includes a `--`: `bento run server.ts -- --port 3000` hands the script `--`, `--port`, and `3000`.
 
 ### Control what code may do
 
 Without `--permission`, a launch is unrestricted. The code can read and write any file your user can, connect and listen anywhere, see the whole prepared environment, start subprocesses and workers, load native addons, and use the local language model when the build includes it. That is Node's default, and it is what your own project's tools expect: `bento run node_modules/vite/bin/vite.js build` needs no flags. Never run code you do not trust this way.
 
-`--permission`, given before the target, makes the launch restricted. The code then holds only the permissions its `--allow-*` flags give it, and everything else is denied:
+`--permission`, given before the script path, makes the launch restricted. The code then holds only the permissions its `--allow-*` flags give it, and everything else is denied:
 
 ```text
 bento run [--permission] [--allow-fs-read=PATH]... [--allow-fs-write=PATH]... [--allow-env=NAME]...
           [--allow-net] [--allow-child-process] [--allow-worker] [--allow-addons] [--allow-wasi]
           [--allow-ffi] [--allow-inspector] [--allow-openssl-store] [--allow-fs-vfs]
-          [--allow-language-model] [--watch] <script-path | task-name> [args...]
+          [--allow-language-model] [--watch] <script-path> [args...]
 ```
 
 | Flag | Allows | `process.permission.has()` scope |
@@ -114,11 +109,11 @@ Operations that follow links are checked against the fully resolved target, so a
 
 #### Environment variables
 
-An unrestricted launch sees the whole prepared environment. A restricted launch starts with every variable that `--allow-env` does not match removed, except the variables Node always keeps, such as `PATH` and `HOME`, and the values Bento prepared for the launch: those from the project's environment files and the watch-mode `NODE_ENV` default. Reading a removed variable returns `undefined` and warns the first time. The code may still set, change, and delete any variable while it runs. [Tasks and Environment](tasks-and-environment.md#environment-in-a-restricted-launch) gives the full rules.
+An unrestricted launch sees the whole prepared environment. A restricted launch starts with every variable that `--allow-env` does not match removed, except the variables Node always keeps, such as `PATH` and `HOME`, and the values Bento prepared for the launch: those from the project's environment files and the watch-mode `NODE_ENV` default. Reading a removed variable returns `undefined` and warns the first time. The code may still set, change, and delete any variable while it runs. [Environment Files](environment-files.md#environment-in-a-restricted-launch) gives the full rules.
 
 #### Subprocesses, workers, native addons, and the network
 
-`node:child_process` (`spawn`, `exec`, `execFile`, `fork`, and their synchronous forms) and `Deno.Command` work in an unrestricted launch, and in a restricted one with `--allow-child-process`. A child process runs with your user's full authority, and no permission restricts it, so allowing child processes in a restricted launch lets the code escape every other restriction. Pass `--allow-child-process` only for code you would also run unrestricted. A subprocess receives the launch's environment after the startup removal. When a restricted launch starts a process, Bento also adds `BENTO_PERMISSION_CEILING` to that environment, describing the launch's permissions at that moment, so a `bento` the process starts stays within them, as [nested launches](#nested-bento-commands-stay-within-a-ceiling) do. Bento does not change `NODE_OPTIONS`, and programs other than `bento` ignore the ceiling.
+`node:child_process` (`spawn`, `exec`, `execFile`, `fork`, and their synchronous forms) and `Deno.Command` work in an unrestricted launch, and in a restricted one with `--allow-child-process`. A child process runs with your user's full authority, and no permission restricts it, so allowing child processes in a restricted launch lets the code escape every other restriction. Pass `--allow-child-process` only for code you would also run unrestricted. A subprocess receives the launch's environment after the startup removal. When a restricted launch starts a process, Bento also adds `BENTO_PERMISSION_CEILING` to that environment, describing the launch's permissions at that moment, so a `bento` the process starts stays within them, as [An inherited ceiling bounds a launch](#an-inherited-ceiling-bounds-a-launch) describes. Bento does not change `NODE_OPTIONS`, and programs other than `bento` ignore the ceiling.
 
 `process.execPath` is the `bento` executable, and Bento does not accept Node's command-line options yet ([#260](https://github.com/bento-js/bento/issues/260)). `fork()`, and any code that starts `process.execPath` with Node's options, therefore fails with Bento's usage error from the child, even in an unrestricted launch.
 
@@ -174,28 +169,28 @@ Earlier Bento releases denied everything by default and used Deno's flag names. 
 
 The removed flags are reported as unknown or malformed options. A command that passed no flags used to deny everything and now runs unrestricted, so add `--permission` wherever you relied on it to contain code. A nested launch that passes `--permission` no longer inherits the permissions its flags leave out. In a restricted launch, variables that `--allow-env` does not match are removed rather than hidden, writes to any variable succeed, and values from the project's environment files are visible. Code that checked for `NotCapable` or `PermissionDenied` errors must check for `ERR_ACCESS_DENIED` and `ERR_DLOPEN_DISABLED` instead.
 
-### Nested `bento` commands stay within a ceiling
+### An inherited ceiling bounds a launch
 
-When a task command runs `bento` again, the nested launch receives the permissions of the launch that started the task through `BENTO_PERMISSION_CEILING`. A process that a restricted guest starts receives that guest's permissions the same way. The name `bento` in a task command always means that same running `bento` executable, even when the project installs its own `bento` in `node_modules/.bin`, because Bento puts a link to itself first on the task's `PATH`.
+When a restricted launch starts a process, the process receives the launch's permissions in `BENTO_PERMISSION_CEILING`. A `bento` that the process runs, directly or through a shell or any other program, reads that ceiling and stays within it:
 
-- A nested launch without `--permission` holds exactly its ceiling's permissions: it is unrestricted under an unrestricted ceiling, and restricted the same way under a restricted one.
-- A nested launch with `--permission` holds exactly what its own flags and its entrypoint allow, as a launch from your shell does. Permissions its flags do not mention are denied, even when the ceiling holds them.
-- Each flag of a nested launch must fit within the ceiling. A flag that asks for more fails before any guest code runs, with an error that names the flag and the inherited limit, and the task that ran the nested command fails with it.
-- A nested launch's entrypoint is readable without a flag only when the ceiling's read permission covers it.
+- A launch without `--permission` holds exactly its ceiling's permissions: it is unrestricted under an unrestricted ceiling, and restricted the same way under a restricted one.
+- A launch with `--permission` holds exactly what its own flags and its script allow, as a launch from your shell does. Permissions its flags do not mention are denied, even when the ceiling holds them.
+- Each flag must fit within the ceiling. A flag that asks for more fails before any guest code runs, with an error that names the flag and the inherited limit.
+- The script is readable without a flag only when the ceiling's read permission covers it.
 
-A launch started directly from your shell has no ceiling. A nested launch can never widen the permissions it inherited.
+A launch started directly from your shell has no ceiling, and no launch can widen the permissions it inherited. Bento checks the ceiling and the permission flags before it looks for the script or reads `package.json`, so a malformed or too-wide flag, or a ceiling Bento cannot read, stops the launch with status 1 even when the script is missing or `package.json` is broken.
 
 ### Load the environment
 
-Before running a script or task, Bento loads the project's `.env`, `.env.<mode>`, and `.env.local` files beneath the variables you set yourself. The mode comes from your `NODE_ENV`, else the `NODE_ENV` in `.env`; `bento run --watch` defaults it to `development` when neither sets it. [Tasks and Environment](tasks-and-environment.md) describes the file syntax, the precedence, and how nested launches choose their own mode file.
+Before running a script, Bento loads the project's `.env`, `.env.<mode>`, and `.env.local` files beneath the variables `bento` was started with. The mode comes from the inherited `NODE_ENV`, else the `NODE_ENV` in `.env`; `bento run --watch` defaults it to `development` when neither sets it. [Environment Files](environment-files.md) describes the file syntax, the precedence, and how the mode is chosen.
 
-In a restricted launch, the values Bento loads from these files stay visible to the code even when `--allow-env` does not match them, as Node keeps the values from files named with `--env-file`. Task commands receive the whole prepared environment.
+In a restricted launch, the values Bento loads from these files stay visible to the code even when `--allow-env` does not match them, as Node keeps the values from files named with `--env-file`.
 
 ### Run a script
 
 `bento run server.mjs` executes the file in Bento's own runtime, inside the `bento` process. Nothing else needs to be installed to run it: Bento never starts Node, Deno, Bun, or pnpm, and runs the same with none of them on `PATH`.
 
-`bento run server.ts` executes TypeScript, JSX, and TSX directly. They need no build step, no prebuilt JavaScript entrypoint, and no `--import remix/node-tsx`, and Bento writes no JavaScript next to your sources: it transforms each module in memory as it loads. Bento follows the execution settings in `tsconfig.json` and the files it extends, such as `jsx` and `jsxImportSource`, and reports an execution-affecting setting it cannot honor rather than choosing another JSX runtime. It does not type-check; run your type checker as a task.
+`bento run server.ts` executes TypeScript, JSX, and TSX directly. They need no build step, no prebuilt JavaScript entrypoint, and no `--import remix/node-tsx`, and Bento writes no JavaScript next to your sources: it transforms each module in memory as it loads. Bento follows the execution settings in `tsconfig.json` and the files it extends, such as `jsx` and `jsxImportSource`, and reports an execution-affecting setting it cannot honor rather than choosing another JSX runtime. It does not type-check; run your type checker, such as `tsc`, separately.
 
 Modules resolve the way Node resolves them for the project: `package.json` `imports` and `exports`, ESM and CommonJS packages, and pnpm's `node_modules` layout. Packages resolve from the script's project even when you run `bento` from another directory. `tsconfig.json` `paths` never change resolution. Execution never installs or downloads anything; a missing package names the import that failed and points you to `bento install`.
 
@@ -223,7 +218,7 @@ When an error points at a place in a file Bento can read, Bento shows that place
 Error: /Users/you/guest-book/package.json is not valid JSON
    ╭─[ /Users/you/guest-book/package.json:4:3 ]
    │
- 4 │   "tasks": {}
+ 4 │   "private": true
    │   ┬
    │   ╰── expected `,` or `}`
 ───╯
@@ -281,11 +276,9 @@ Edits within about a tenth of a second of each other cause one restart. Bento sa
 
 When a run ends with work it started still unsettled at the shutdown deadline, Bento says that disposal is incomplete and keeps watching, instead of ending with status 1 as a plain `bento run` does. A restart whose shutdown leaves work unfinished is reported the same way.
 
-Watching does not reload `.env` files and does not rerun the tasks that started it. When the guest book's `dev` task starts `bento run --watch server.ts`, migrations run once, before the watcher starts. `--watch` selects the `development` mode for the environment files and `NODE_ENV` unless your environment or `.env` sets `NODE_ENV`.
+Watching does not reload `.env` files, and it restarts only the script: a command that ran before `bento` started, such as a database migration, does not run again. `--watch` selects the `development` mode for the environment files and `NODE_ENV` unless your environment or `.env` sets `NODE_ENV`.
 
-Stopping the command stops both the application and the watching. Ctrl-C or a termination signal stops the running script as [Stop a run](#stop-a-run) describes, and then `bento` exits instead of waiting for changes. When no script is running, because loading failed or the script ended by itself, `bento` exits at once with `130` or `143`. A nested `bento run --watch` that a task started stops the same way when you stop the outer `bento`.
-
-`--watch` applies to scripts only. `bento run --watch <task-name>` is an error; declare a task whose command runs `bento run --watch <script>`, as the guest book's `dev` task does.
+Stopping the command stops both the application and the watching. Ctrl-C or a termination signal stops the running script as [Stop a run](#stop-a-run) describes, and then `bento` exits instead of waiting for changes. When no script is running, because loading failed or the script ended by itself, `bento` exits at once with `130` or `143`.
 
 ### Install dependencies
 
@@ -293,9 +286,7 @@ Stopping the command stops both the application and the watching. Ctrl-C or a te
 
 ### Stop a run
 
-When you press Ctrl-C or send `bento` a termination signal while a task runs, Bento forwards the signal to the task command's whole process group, including servers started by nested `bento` commands. Processes still running after a 10-second grace period are killed. `bento` exits once nothing from the task is left running, so its port is free again. It prints that the task was cancelled and exits with the status the command ended with, as a shell reports it: `0` when the command handles the signal and exits cleanly, as a nested `bento` does when its script's listener closes the script, and `130` or `143` when the signal ends it. When Bento had to kill anything in the group, it exits with `130` or `143`. The same holds while Bento is stopping processes a finished command left running in the background: the signal reaches them too, and `bento` exits with `130` or `143` rather than the command's own status.
-
-When `bento` runs a script, the first Ctrl-C or termination signal goes to the script, which then has five seconds to end:
+The first Ctrl-C or termination signal goes to the script, which then has five seconds to end:
 
 - If the script listens for that signal with `process.on("SIGINT")` or `process.on("SIGTERM")`, its listeners run and decide what happens, as under Node. When the script then ends, by closing its servers and calling `process.exit(code)` or by running out of work, `bento` exits with the script's code.
 - Without a listener, Bento shuts the script down: it closes the script's servers and their connections and cancels its pending work. A `process.on("SIGTERM")` listener is told first, so a script that listens only for termination still cleans up after Ctrl-C. When Bento ends the script, `bento` exits with `130` for an interrupt or `143` for a termination signal. When the script ends itself first, for example by calling `process.exit(code)` from its termination listener, `bento` exits with the script's code, `0` included.
@@ -308,37 +299,37 @@ A second Ctrl-C or termination signal does not wait: `bento` exits immediately w
 
 | Code | When |
 | --- | --- |
-| `0` | The script or task finished successfully. |
+| `0` | The script finished successfully. |
 | The script's code | The script called `process.exit(code)` before the deadline, including from a signal listener or while Bento shut it down. |
-| The command's code | A task command failed, or ended after Bento forwarded a signal to it; a command killed by signal `N` gives `128 + N`, as shells report it. |
 | pnpm's code | `pnpm install` failed. |
-| `130` | An interrupt (SIGINT, Ctrl-C) stopped the run: a task command it ended or that Bento had to kill, processes a finished task command left running, a script without a listener for it, or a script still running at the deadline or interrupted a second time. |
+| `130` | An interrupt (SIGINT, Ctrl-C) stopped the run: a script without a listener for it, or a script still running at the deadline or interrupted a second time. |
 | `143` | A termination signal (SIGTERM) stopped the run, in the same cases. |
-| `1` | Any other failure, reported with a message: an unknown target, a usage error such as a malformed permission flag, an `--allow-*` flag without `--permission`, or a nested flag beyond its ceiling, a malformed environment file, an invalid task graph, misplaced arguments, or a script that failed to start, could not load a module, was denied a permission, threw an uncaught exception, or ended while work it started had not settled. |
+| `1` | Any other failure, reported with a message: no script file at the path, a usage error such as a malformed permission flag, an `--allow-*` flag without `--permission`, or a flag beyond an inherited ceiling, a malformed environment file, or a script that failed to start, could not load a module, was denied a permission, threw an uncaught exception, or ended while work it started had not settled. |
 
 ## Worked example
 
-The guest book runs like any Node project, with no flags:
+The guest book runs like any Node project, with no flags. Install it, create its database with its own migration tool, and serve it in watch mode:
 
 ```sh
 cd fixtures/remix-guest-book
 bento install --frozen-lockfile
-bento run dev
+pnpm exec remix db migrate
+bento run --watch server.ts
 ```
 
-To contain it instead, restrict the launch to what the guest book uses: reading files, writing its database directory, the network, three variables, and the native compilers installed in `node_modules`:
+`remix db migrate` is a package tool that runs under Node, outside Bento; it creates the database `db/data.db` that the app uses by default. `bento run --watch server.ts` then serves the app. Editing a file under `app/`, whether a module the server imports or a browser module under a `public/` directory, restarts the server without running the migration again; saving entries, which writes the database, does not. Ctrl-C reaches the guest book's own `SIGINT` listener, which closes its server and database and exits with `0`, and `bento` then exits with `0` too. Without `--watch`, `bento run server.ts` serves the same app, and Ctrl-C ends it the same way.
+
+The guest book's own `mise.toml` runs these steps as tasks, so `mise run dev` in its directory migrates and then serves it; any task runner can run the same commands.
+
+To contain the server instead, restrict the launch to what the guest book uses: reading files, writing its database directory, the network, three variables, and the native compilers installed in `node_modules`:
 
 ```sh
-bento run --permission --allow-fs-read='*' --allow-fs-write=./db --allow-net --allow-env=PORT,DATABASE_URL,NODE_ENV --allow-addons dev
+bento run --permission --allow-fs-read='*' --allow-fs-write=./db --allow-net --allow-env=PORT,DATABASE_URL,NODE_ENV --allow-addons --watch server.ts
 ```
 
 Reading is not limited to the project because `remix/assets` looks for optional packages in the `node_modules` directory of every ancestor of the project, up to `/`, as Node's package lookup does. With only `--allow-fs-read=.`, that lookup is denied and the server does not start. The guest book's `db` directory exists, so `--allow-fs-write=./db` covers the database and its journal files beneath it.
 
-`bento run ... dev` runs the `db:migrate` task once, then the `dev` command `bento run --watch server.ts`. That nested launch passes no `--permission`, so it holds exactly the permissions above. Editing a file under `app/`, whether a module the server imports or a browser module under a `public/` directory, restarts the server without rerunning the migrations; saving entries, which writes the database, does not. Ctrl-C reaches the guest book's own `SIGINT` listener through the nested `bento`, which closes its server and database and exits with `0`; both `bento` processes then exit with `0`. Running `bento run ... server.ts` with the same flags instead, Ctrl-C reaches the same listener, and `bento` exits with `0` too.
-
-`dev` itself selects no mode, so it and its `db:migrate` task read only `.env`; only the nested watch launch also reads `.env.development`. When `.env.development` alone sets `DATABASE_URL`, migrate that database first with `NODE_ENV=development bento run db:migrate`, as the guest book's README shows.
-
-If a task in the same project ran `bento run --permission --allow-fs-write=. server.ts` under those permissions, the nested launch would stop before running anything, because the project directory is more than the inherited `./db`:
+Started under a ceiling that holds those permissions, such as from a restricted script that may start processes, `bento run --permission --allow-fs-write=. server.ts` would stop before running anything, because the project directory is more than the inherited `./db`:
 
 ```text
 error: --allow-fs-write=/Users/you/guest-book/* asks for more than the inherited fs-write permission: /Users/you/guest-book/db/*
@@ -348,11 +339,11 @@ The error shows both values as resolved patterns: an existing directory appears 
 
 ## Limits and edge cases
 
-- Bento options after the target are not Bento options. They belong to the script, or make a task invocation fail because they come without `--`.
-- A cancelled task stops at the command the signal reached, even when that command handles the signal and exits with `0`; its later commands and the tasks that depend on it do not run.
+- Bento options after the script path are not Bento options. They belong to the script: `bento run server.ts --watch` hands `--watch` to the script rather than watching it.
+- A path without an extension still names a file: `bento run build` runs the file `build` if there is one, and otherwise reports that no script file is there, whatever `package.json` declares.
 - Bento needs every environment variable it starts with to be valid UTF-8, and reports the first one that is not.
-- Permissions restrict guest code, not task commands. A task is a trusted operation on your behalf, and its commands run with your user's full authority.
+- Permissions restrict guest code, not the program that starts `bento`, such as a task runner.
 - A restricted launch is application policy, not a sandbox. Subprocesses it is allowed to start and native addons it is allowed to load run outside every permission, as in Node.
 - `fork()`, and code that starts `process.execPath` with Node's options, fails until Bento accepts Node's command line ([#260](https://github.com/bento-js/bento/issues/260)).
 - Bento has no audit mode (`--permission-audit`, [#261](https://github.com/bento-js/bento/issues/261)), does not read permissions from Node's configuration files ([#262](https://github.com/bento-js/bento/issues/262)), and has no `--deny-*` flags, as Node has none. `--allow-child-process` allows every command; neither Bento nor Node 26 can limit it to particular ones.
-- A `BENTO_PERMISSION_CEILING` that Bento cannot read stops the launch instead of allowing anything. Bento sets it for task commands and for processes a restricted guest starts; you do not set it yourself.
+- A `BENTO_PERMISSION_CEILING` that Bento cannot read stops the launch instead of allowing anything. Bento sets it for processes a restricted guest starts; you do not set it yourself.

@@ -1,7 +1,7 @@
 ---
 id: guide.node-compatibility
 title: Node Compatibility
-describes: [proposal.0001, proposal.0003]
+describes: [proposal.0001, proposal.0003, proposal.0004]
 ---
 
 # Node Compatibility
@@ -20,7 +20,7 @@ Bento follows Node 26's permission model. A `bento run` command without permissi
 
 JavaScript entries and dependencies can use `.js`, `.mjs`, and `.cjs`. CommonJS modules imported by ESM receive generated facades with statically discovered named exports; CommonJS `require()` uses the upstream Node compatibility resolver. The runtime's ESM resolver uses Oxc with Node's `node`, `import`, and `default` conditions, package `exports` and `imports`, and real-path pnpm symlink resolution. Relative ESM imports must name the complete file, including its extension. TypeScript `paths` and `baseUrl` do not change runtime resolution.
 
-Install the project's locked dependencies before execution. A missing package reports the specifier and recommends `bento install`; application startup never invokes an installer or downloads dependencies. An unregistered `host:` import reports that the host did not register the module, without an installation suggestion. Remote URL imports are unavailable in every instance, whatever its permissions. Installation and explicitly trusted project tasks are separate host operations.
+Install the project's locked dependencies before execution. A missing package reports the specifier and recommends `bento install`; application startup never invokes an installer or downloads dependencies. An unregistered `host:` import reports that the host did not register the module, without an installation suggestion. Remote URL imports are unavailable in every instance, whatever its permissions. Installation is a separate host operation.
 
 Bento transforms `.ts`, `.mts`, `.cts`, `.tsx`, and `.jsx` in memory through `bento_compiler`; plain JavaScript passes through unchanged. Explicit TypeScript extensions in imports work. The project-root `tsconfig.json` and its inherited execution settings are loaded once per instance. Every non-dependency source uses them, including workspace sources outside the project root. Dependencies use default compiler settings rather than inheriting the application's settings: inside the project, files beneath its own `node_modules`; outside it, files with a `node_modules` directory anywhere in their path. A project whose own root has a `node_modules` ancestor still uses its project settings. `noEmit` never disables runtime transformation, and no emitted JavaScript is written to disk.
 
@@ -40,7 +40,7 @@ Following filesystem operations differ from Node for paths that pass through a m
 
 A path is checked when the operation starts, and the operating system resolves it again when the operation runs. If the guest itself moves an existing link into a checked path while one of its operations is still pending, that operation can reach the link's target. Permissions are application policy, not a sandbox for deliberately hostile code, so keep links whose targets lie outside the allowed paths out of writable directories when that distinction matters.
 
-In a restricted instance, the environment variables its permissions do not cover are removed when it starts, except the ones Node always keeps and the values the host prepared, as [Tasks and Environment](tasks-and-environment.md#environment-in-a-restricted-launch) describes. Reading a removed variable returns `undefined` and warns the first time, and enumeration omits it. Guest code may set, change, and delete any variable; those changes affect only that runtime's map, never the embedding process environment.
+In a restricted instance, the environment variables its permissions do not cover are removed when it starts, except the ones Node always keeps and the values the host prepared, as [Environment Files](environment-files.md#environment-in-a-restricted-launch) describes. Reading a removed variable returns `undefined` and warns the first time, and enumeration omits it. Guest code may set, change, and delete any variable; those changes affect only that runtime's map, never the embedding process environment.
 
 ### Subprocesses and workers
 
