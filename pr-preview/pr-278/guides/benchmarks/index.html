@@ -48,7 +48,7 @@
   <article class="content" data-pagefind-body><h1 id="benchmarks">Benchmarks</h1>
 
 <h2 id="what-it-does">What it does <a class="heading-anchor" href="#what-it-does" aria-label="Link to this section" data-pagefind-ignore>#</a></h2>
-<p>The benchmark harness measures one real application, the Remix 3 guest book in <code>fixtures/remix-guest-book</code>, under Node, Bun, and Bento, and records raw samples plus a summary you can read and re-run. Every runtime receives the same source, the same locked packages, the same seeded database, the same environment mode, and equivalent authority.</p>
+<p>The benchmark harness measures one real application, the Remix 3 guest book in <code>fixtures/remix-guest-book</code>, under Node, Bun, and Bento, and records raw samples plus a summary you can read and re-run. Every runtime receives the same source, the same locked packages, the same seeded database, the same environment mode, and the authority the application needs.</p>
 <p>Correctness comes before timing. Before any workload that runs the application measures a runtime, an acceptance checker proves that the runtime serves the actual guest book: the full document, every asset, a valid submission, and the refusal of invalid ones. A runtime that fails a gate is reported as <code>incompatible</code>, with the failing check and the response that failed it; one that cannot be launched, exits, or never listens is reported the same way at a <code>startup</code> check, with the operating system&rsquo;s error or its output. It never gets a timing row, because an empty page returned quickly is not a fast result. <code>asset-operations</code>, which times the native compiler calls without the application, checks every call it times instead: a call that reports an error fails the runtime for that workload, with no timing.</p>
 <p>The harness is tooling, written in TypeScript and run by Node. It does not execute the application itself; each runtime does that through its own launch path.</p>
 <h3 id="what-each-workload-answers">What each workload answers <a class="heading-anchor" href="#what-each-workload-answers" aria-label="Link to this section" data-pagefind-ignore>#</a></h3>
@@ -175,10 +175,11 @@
 			</tr>
 			<tr>
 					<td>Bento</td>
-					<td><code>$BENTO_BIN run --allow-read --allow-write=./db --allow-net --allow-env=PORT,DATABASE_URL,NODE_ENV --allow-addons=./node_modules server.ts</code> (adds <code>--watch</code> before <code>server.ts</code>)</td>
+					<td><code>$BENTO_BIN run --permission --allow-fs-read='*' --allow-fs-write=./db --allow-net --allow-env=PORT,DATABASE_URL,NODE_ENV --allow-addons server.ts</code> (adds <code>--watch</code> before <code>server.ts</code>)</td>
 			</tr>
 	</tbody>
 </table>
+<p>Without permission flags, <code>bento run</code> is unrestricted, as <code>node</code> and <code>bun</code> are. The harness runs Bento restricted instead, with the permissions from the fixture&rsquo;s README, so Bento&rsquo;s numbers include its permission checks. The <code>asset-operations</code> probe runs restricted too, with <code>--permission --allow-fs-read='*' --allow-addons</code>, because it only reads files and loads the native packages.</p>
 <p><code>NODE_ENV</code> is pinned per workload to <code>development</code> or <code>production</code>.</p>
 <h3 id="correctness-gates">Correctness gates <a class="heading-anchor" href="#correctness-gates" aria-label="Link to this section" data-pagefind-ignore>#</a></h3>
 <p>The acceptance checker (<code>bench/src/acceptance.ts</code>) runs against a base URL and stops at the first failing gate:</p>

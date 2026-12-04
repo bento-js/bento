@@ -49,6 +49,7 @@
 
 <h2 id="what-it-does">What it does <a class="heading-anchor" href="#what-it-does" aria-label="Link to this section" data-pagefind-ignore>#</a></h2>
 <p><code>bento install</code> installs a project&rsquo;s <code>dependencies</code> and <code>devDependencies</code> by running the project&rsquo;s declared pnpm toolchain in the project root. Bento does not implement a second package manager or lockfile writer: pnpm reads and writes <code>pnpm-lock.yaml</code>, including the document that pins pnpm&rsquo;s own version, and applies <code>pnpm-workspace.yaml</code>.</p>
+<p><a href="https://github.com/bento-js/bento/blob/main/crates/bento_package/src/lib.rs"><code>bento_package</code></a> implements the command. <a href="/bento/pr-preview/pr-278/proposals/0001-embeddable-typescript-runtime/">Proposal 0001</a> records how it was introduced.</p>
 <p>Installing is a separate step from running. <code>bento run</code> never installs packages, resolves new versions, or downloads modules.</p>
 <h2 id="how-to-use-it">How to use it <a class="heading-anchor" href="#how-to-use-it" aria-label="Link to this section" data-pagefind-ignore>#</a></h2>
 <ol>

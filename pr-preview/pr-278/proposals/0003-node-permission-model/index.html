@@ -1,0 +1,529 @@
+<!doctype html>
+<html lang="en">
+  <head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Node&#39;s Permission Model · Bento</title>
+<meta name="description" content="A TypeScript runtime that belongs to the application using it.">
+<link rel="icon" href="/bento/pr-preview/pr-278/bento.png">
+<link rel="stylesheet" href="/bento/pr-preview/pr-278/css/site.min.6858dcfd9ef536c6838cfcac556c73c4c9472c5186119967c658c25bd331e2b8.css" integrity="sha256-aFjc/Z71NsaDjPysVWxzxMlHLFGGEZlnxljCW9Mx4rg=">
+<script src="/bento/pr-preview/pr-278/js/search.min.91c03ab0618e873fdf0408644ae4cec995e27513bfe7aefce72be2867e757830.js" integrity="sha256-kcA6sGGOhz/fBAhkSuTOyZXidRO/56785yvihn51eDA=" defer></script>
+
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+<header class="site-header">
+  <a class="site-header__brand" href="/bento/pr-preview/pr-278/"><img src="/bento/pr-preview/pr-278/bento.png" alt="" width="32" height="32"><span>Bento</span>
+  </a>
+  <nav class="site-header__nav" aria-label="Main">
+    <a href="/bento/pr-preview/pr-278/vision/">Vision</a>
+    <a href="/bento/pr-preview/pr-278/architecture/">Architecture</a>
+    <a href="/bento/pr-preview/pr-278/guides/">Guides</a>
+    <a href="/bento/pr-preview/pr-278/proposals/" class="is-active">Change history</a>
+    <a href="/bento/pr-preview/pr-278/policies/">Policies</a>
+    <a href="/bento/pr-preview/pr-278/decisions/">Decisions</a>
+  </nav>
+  <button class="site-header__search" type="button" data-search-open aria-haspopup="dialog">
+    <span>Search</span><kbd>/</kbd>
+  </button>
+</header>
+
+    <main id="main">
+<div class="layout">
+<nav class="sidebar" aria-label="Proposals">
+  <a class="sidebar__section" href="/bento/pr-preview/pr-278/proposals/">Proposals</a>
+  <ul>
+    <li><a href="/bento/pr-preview/pr-278/proposals/0003-node-permission-model/" aria-current="page">Node&#39;s Permission Model</a></li>
+    <li><a href="/bento/pr-preview/pr-278/proposals/0002-web-prompt-api/">Web Prompt API with macOS Foundation Models</a></li>
+    <li><a href="/bento/pr-preview/pr-278/proposals/0001-embeddable-typescript-runtime/">An Embeddable TypeScript Runtime</a></li>
+  </ul>
+</nav>
+
+  <article class="content" data-pagefind-body><h1 id="nodes-permission-model">Node&rsquo;s Permission Model</h1>
+<aside class="record-header" aria-label="Record metadata" data-pagefind-ignore>
+  <div class="record-header__summary"><code class="record-header__id">proposal.0003</code><span class="status status--implemented">Implemented</span>
+  </div>
+  <dl class="record-header__details">
+    <div><dt>Authors</dt><dd><span>Mark</span></dd></div>
+    <div><dt>Pull request</dt><dd><a href="https://github.com/bento-js/bento/pull/259">#259</a></dd></div>
+    <div><dt>Issues</dt><dd><a href="https://github.com/bento-js/bento/issues/266">https://github.com/bento-js/bento/issues/266</a></dd></div>
+  </dl>
+</aside>
+
+<h2 id="summary">Summary <a class="heading-anchor" href="#summary" aria-label="Link to this section" data-pagefind-ignore>#</a></h2>
+<p>Bento adopts Node 26&rsquo;s permission model. A <code>bento run</code> launch is unrestricted unless it passes <code>--permission</code>, and Node&rsquo;s <code>--allow-*</code> flags say what a restricted launch may do. Rust hosts must choose restricted or unrestricted explicitly. System information and subprocesses become available as they are in Node.</p>
+<h2 id="motivation">Motivation <a class="heading-anchor" href="#motivation" aria-label="Link to this section" data-pagefind-ignore>#</a></h2>
+<p>Bento denies guest code everything until the launch grants it. To run their own project, a developer names every kind of access: <code>bento run --allow-read --allow-write --allow-net --allow-env --allow-addons node_modules/vite/bin/vite.js build</code>. Even then, current tools fail, because two kinds of access cannot be granted at all.</p>
+<p>A spike on 2026-11-25 ran freshly scaffolded projects on the latest releases under <code>main</code>&rsquo;s CI build (<code>9c64f6f</code>) with every flag Bento has. Node 26.13.1 passed every run.</p>
+<table>
+	<thead>
+			<tr>
+					<th>Run</th>
+					<th>Under Bento</th>
+			</tr>
+	</thead>
+	<tbody>
+			<tr>
+					<td>Vite 8.3.8 build and dev server (React and Tailwind)</td>
+					<td>CSS fails: Vite&rsquo;s PostCSS configuration lookup calls <code>os.homedir()</code>, which Bento denies.</td>
+			</tr>
+			<tr>
+					<td>Astro 7.4.13 build and dev server</td>
+					<td>Fails at startup on <code>os.homedir()</code>.</td>
+			</tr>
+			<tr>
+					<td><code>react-router-serve</code> 8.5.3</td>
+					<td>Fails on <code>os.networkInterfaces()</code> unless <code>HOST</code> is set.</td>
+			</tr>
+			<tr>
+					<td><code>react-router dev</code> 8.5.3, Remix 3.3.0 HMR, Vitest 5.1.2&rsquo;s default pool</td>
+					<td>Fail: each starts a subprocess, and Bento refuses every guest subprocess.</td>
+			</tr>
+	</tbody>
+</table>
+<p>The denial messages tell the user to pass <code>--allow-sys</code>, a flag Bento does not have; the wording comes from the Deno crates underneath. With the system-information calls stubbed out, the Vite build and dev server, the Astro build and dev server, and <code>react-router-serve</code> all ran.</p>
+<p>These tools are written for Node, and Node trusts the code it is asked to run: nothing is restricted unless the command says <code>--permission</code>. Bento&rsquo;s opposite default makes a developer&rsquo;s own project the hard case. Its flags are also a second vocabulary beside Node&rsquo;s, so restricting a command means learning another runtime&rsquo;s names for the same idea.</p>
+<p>There is no workaround for system information or subprocesses; for everything else, the workaround is to pass every flag on every command.</p>
+<h2 id="domain-grounding">Domain grounding <a class="heading-anchor" href="#domain-grounding" aria-label="Link to this section" data-pagefind-ignore>#</a></h2>
+<h3 id="established-context">Established context <a class="heading-anchor" href="#established-context" aria-label="Link to this section" data-pagefind-ignore>#</a></h3>
+<ul>
+<li>Node&rsquo;s security policy is that Node &ldquo;trusts any code it is asked to run&rdquo;. Its permission model is opt-in through <code>--permission</code> and has been stable since v23.5.0 and v22.13.0. (<a href="https://github.com/nodejs/node/blob/v26.13.1/doc/api/permissions.md">Node 26 permissions</a>)</li>
+<li>Under <code>--permission</code>, Node 26.13.1 restricts file system access through <code>node:fs</code>, network access, child processes, worker threads, the inspector, WASI, native addons, FFI, and OpenSSL STORE loaders, and refuses to mount a virtual file system. The flags that lift each restriction are <code>--allow-fs-read</code>, <code>--allow-fs-write</code>, <code>--allow-net</code>, <code>--allow-child-process</code>, <code>--allow-worker</code>, <code>--allow-inspector</code>, <code>--allow-wasi</code>, <code>--allow-addons</code>, <code>--allow-ffi</code>, <code>--allow-openssl-store</code>, and <code>--allow-fs-vfs</code>. (<a href="https://github.com/nodejs/node/blob/v26.13.1/doc/api/cli.md">Node 26 command-line options</a>)</li>
+<li>The file system flags take <code>*</code>, an absolute path, or a path relative to the working directory, and are repeated for several paths. A <code>*</code> matches every path beginning with the text before it; characters after it are ignored, so <code>/home/test*</code> covers <code>/home/test/file1</code> and <code>/home/test2</code>. An existing directory covers everything beneath it, while a path that does not exist covers only itself. Commas no longer separate paths: a value containing one is a single path, and Node prints a warning saying comma-separated lists are no longer valid. The entrypoint and <code>--require</code> preloads are readable without a flag. Every other module, including installed packages, needs read permission; in a local check, requiring a package without it was denied while reading the package&rsquo;s <code>package.json</code>.</li>
+<li>Observed with Node 26.13.1:
+<ul>
+<li><code>--allow-*</code> without <code>--permission</code> fails before running anything with <code>TypeError [ERR_MISSING_OPTION]: --permission is required</code> and status 1.</li>
+<li><code>--allow-fs-read</code> without a value fails with &ldquo;requires an argument&rdquo;.</li>
+<li><code>--allow-net=example.com</code> and <code>--allow-net=false</code> both allow every network operation, because the value is ignored.</li>
+<li>Under <code>--permission</code>, <code>process.env</code>, <code>os.homedir()</code>, and <code>os.networkInterfaces()</code> keep working: Node 26 restricts neither the environment nor system information.</li>
+</ul>
+</li>
+<li>A denied operation throws an error with <code>code: 'ERR_ACCESS_DENIED'</code>, a <code>permission</code> property such as <code>FileSystemRead</code>, <code>FileSystemWrite</code>, <code>Net</code>, <code>ChildProcess</code>, or <code>WorkerThreads</code>, and, for file system operations, a <code>resource</code> property naming the path. The message names the flag: <code>Access to this API has been restricted. Use --allow-fs-read to manage permissions.</code> A denied native addon throws <code>ERR_DLOPEN_DISABLED</code> with <code>Cannot load native addon because loading addons is disabled.</code> A denied <code>fetch</code> rejects with an error whose <code>cause</code> has code <code>ERR_ACCESS_DENIED</code>.</li>
+<li><code>process.permission</code> exists only when the permission model is on. <code>has(scope[, reference])</code> answers for the scopes <code>fs</code>, <code>fs.read</code>, <code>fs.write</code>, <code>child</code>, <code>openssl.store</code>, <code>worker</code>, <code>net</code>, <code>inspector</code>, <code>wasi</code>, <code>addon</code>, and <code>ffi</code>; unknown scopes answer <code>false</code>. <code>drop(scope[, reference])</code>, added in v26.3.0, irreversibly removes a whole scope, or one exactly granted resource; in a local check, dropping a resource that was never granted changed nothing. (<a href="https://github.com/nodejs/node/blob/v26.13.1/doc/api/process.md">Node 26 <code>process.permission</code></a>)</li>
+<li>A child Node process started with <code>fork()</code> or <code>spawn()</code> receives the parent&rsquo;s permission flags, through its arguments or <code>NODE_OPTIONS</code>. Node warns that <code>--allow-child-process</code>, <code>--allow-worker</code>, and <code>--allow-addons</code> &ldquo;could invalidate the permission model&rdquo;. A worker receives the parent&rsquo;s flags unless the code that creates it passes <code>execArgv</code>, which replaces them; Node documents that as intended.</li>
+<li>Node documents three limitations: symbolic links are followed even to locations outside the granted paths, operations on existing file descriptors bypass the model, and modules such as <code>node:sqlite</code> are not covered.</li>
+<li>Node v27.0.0-alpha.0.2.0 adds <code>--allow-env</code>. With the model on, every variable <code>--allow-env</code> does not match is removed at startup, except a fixed list Node and its dependencies read, such as <code>PATH</code>, <code>HOME</code>, and <code>NODE_OPTIONS</code> (the list is in <code>src/permission/env_permission.cc</code>), and the variables from <code>--env-file</code> files. Values are <code>*</code>, a name, or a prefix followed by <code>*</code>, repeated or comma-separated. <code>NODE_ENV</code> is not kept. Reading a removed variable returns <code>undefined</code> and warns the first time. Variables set at runtime are unrestricted. <code>drop('env', name)</code> removes a variable. (<a href="https://github.com/nodejs/node/blob/v27.0.0-alpha.0.2.0/doc/api/cli.md">Node 27 alpha <code>--allow-env</code></a>)</li>
+<li>Deno is the opposite: no access by default, <code>-A</code> grants everything, and <code>--deny-*</code> overrides <code>--allow-*</code>. (<a href="https://docs.deno.com/runtime/fundamentals/security/">Deno security</a>) Bento&rsquo;s current model has Deno&rsquo;s shape.</li>
+</ul>
+<h3 id="relevant-constraints-and-principles">Relevant constraints and principles <a class="heading-anchor" href="#relevant-constraints-and-principles" aria-label="Link to this section" data-pagefind-ignore>#</a></h3>
+<ul>
+<li>The vision asks Bento to &ldquo;make host authority explicit&rdquo;, and says &ldquo;the host decides what code may do&rdquo; and &ldquo;a script can have Node-compatible APIs without automatically inheriting the host process&rsquo;s privileges.&rdquo; The CLI is a host. Its decision, like Node&rsquo;s, is to trust what it is asked to run unless the command says otherwise. An embedding host states its own decision every time it creates a runtime.</li>
+<li>The vision&rsquo;s non-goals include &ldquo;not a sandbox merely because it uses isolates.&rdquo; A restricted launch is application policy. Subprocesses and native addons run outside it, as they do in Node.</li>
+<li>&ldquo;Compatibility is behavior, not a list of names.&rdquo; Flags, <code>process.permission</code>, and errors spelled like Node&rsquo;s must behave like Node&rsquo;s, or the difference must be stated.</li>
+</ul>
+<h3 id="quality-bar">Quality bar <a class="heading-anchor" href="#quality-bar" aria-label="Link to this section" data-pagefind-ignore>#</a></h3>
+<ul>
+<li>For every flag, <code>process.permission</code> call, and denied operation in this design that Node 26.13.1 also has, Bento produces Node&rsquo;s result for the same command and script: whether the command line is accepted, what <code>has()</code> answers, and the denial&rsquo;s <code>code</code>, <code>permission</code>, <code>resource</code>, and message. Environment behavior is measured against Node v27.0.0-alpha.0.2.0. The differences listed under <a href="#where-bento-differs-from-node">Where Bento differs from Node</a> are the only exceptions.</li>
+<li>Without flags, the spike&rsquo;s Vite 8.3.8 build and dev server, Astro 7.4.13 build and dev server, and <code>react-router-serve</code> 8.5.3 run under Bento with no stubs.</li>
+</ul>
+<h3 id="remaining-uncertainty">Remaining uncertainty <a class="heading-anchor" href="#remaining-uncertainty" aria-label="Link to this section" data-pagefind-ignore>#</a></h3>
+<ul>
+<li>Bento enforces permissions through the Deno permission crate, whose kinds are Deno&rsquo;s: read, write, net, env, sys, run, ffi, and import. Whether Node&rsquo;s trailing wildcards and its rule that a missing path covers only itself fit that crate, or need a checker Bento owns, is an implementation question that does not change the behavior above.</li>
+<li><code>process.execPath</code> is the <code>bento</code> executable. Tools that start it again with Node&rsquo;s own options fail until Bento accepts Node&rsquo;s command line, which is a separate feature. How many tools beyond the spike&rsquo;s three do that is unknown.</li>
+</ul>
+<h2 id="existing-baseline">Existing baseline <a class="heading-anchor" href="#existing-baseline" aria-label="Link to this section" data-pagefind-ignore>#</a></h2>
+<p><code>bento_host::Grants</code> holds a scope for reading, writing, network endpoints, environment variable names, and native-addon paths, plus a boolean for the local language model. <code>Grants::default()</code> denies everything, and <code>RuntimeConfig::new(root)</code> starts from it. The CLI&rsquo;s <code>--allow-read</code>, <code>--allow-write</code>, <code>--allow-net</code>, <code>--allow-env</code>, and <code>--allow-addons</code> grant a whole kind bare, or comma-separated items with <code>=</code>; <code>--allow-language-model[=true|false]</code> toggles the model. <code>bento_runtime::permissions</code> maps the grants onto Deno&rsquo;s permission options. It allows only the <code>uid</code> and <code>gid</code> system queries and no subprocesses, and <code>subprocess.mjs</code> throws <code>NotCapable: Guest subprocess execution is unavailable in Bento</code>.</p>
+<p>A task passes its launch&rsquo;s grants to nested <code>bento</code> commands in <code>BENTO_GRANT_CEILING</code>. A nested launch inherits the kinds it does not mention and fails if it asks for more than the ceiling allows.</p>
+<p>Worth keeping:</p>
+<ul>
+<li>Following file system operations check the fully resolved target, including dangling links and <code>..</code> after a link. Link operations check the canonical parent and act on the link itself, and grant paths are resolved to real locations.</li>
+<li>Enforcement happens at native operation boundaries, permissions are fixed per instance and never prompt, and each instance owns its own environment.</li>
+<li>A nested launch can never widen the authority it inherited.</li>
+<li>The language model is a capability of its own.</li>
+</ul>
+<p>Incidental, and replaced by this proposal:</p>
+<ul>
+<li>The Deno-shaped vocabulary and flags.</li>
+<li>Denying everything by default in the CLI.</li>
+<li>The blanket denials of system information and subprocesses. These are Bento policy; the Deno crates implement both.</li>
+<li>The <code>=false</code> form, which exists only to narrow an inherited grant.</li>
+</ul>
+<h2 id="proposed-solution">Proposed solution <a class="heading-anchor" href="#proposed-solution" aria-label="Link to this section" data-pagefind-ignore>#</a></h2>
+<p>Bento runs code the way Node does. A launch is unrestricted until the command says <code>--permission</code>; Node&rsquo;s flags then grant what the code may do, and denials look the way they do in Node.</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">bento run node_modules/vite/bin/vite.js build                 → builds; nothing is restricted
+</span></span><span class="line"><span class="cl">bento run --permission server.ts                               → server.ts loads; its first import is denied (ERR_ACCESS_DENIED, FileSystemRead)
+</span></span><span class="line"><span class="cl">bento run --permission --allow-fs-read=. --allow-net server.ts → serves; writes, subprocesses, workers, and addons are denied
+</span></span><span class="line"><span class="cl">bento run --allow-net server.ts                                → fails before running: --permission is required</span></span></code></pre></div><p>An embedding host passes its choice to <code>RuntimeConfig::new</code>: an unrestricted runtime, optionally denying some of what Node&rsquo;s flags can allow, or a restricted runtime with what it allows. No constructor chooses for it.</p>
+<h2 id="detailed-design">Detailed design <a class="heading-anchor" href="#detailed-design" aria-label="Link to this section" data-pagefind-ignore>#</a></h2>
+<h3 id="vocabulary">Vocabulary <a class="heading-anchor" href="#vocabulary" aria-label="Link to this section" data-pagefind-ignore>#</a></h3>
+<p>A <strong>permission</strong> is the authority to use one kind of resource; it replaces the word &ldquo;grant&rdquo; in Bento&rsquo;s interfaces and documentation. A launch or runtime instance is <strong>restricted</strong> when it holds only the permissions it was explicitly allowed, and <strong>unrestricted</strong> otherwise. A restricted instance is <strong>allowed</strong> a permission; an unrestricted embedding may <strong>deny</strong> one.</p>
+<table>
+	<thead>
+			<tr>
+					<th>Permission</th>
+					<th>CLI flag</th>
+					<th><code>has()</code> scope</th>
+			</tr>
+	</thead>
+	<tbody>
+			<tr>
+					<td>Read files</td>
+					<td><code>--allow-fs-read</code></td>
+					<td><code>fs.read</code> (and <code>fs</code> with write)</td>
+			</tr>
+			<tr>
+					<td>Write files</td>
+					<td><code>--allow-fs-write</code></td>
+					<td><code>fs.write</code> (and <code>fs</code> with read)</td>
+			</tr>
+			<tr>
+					<td>Network</td>
+					<td><code>--allow-net</code></td>
+					<td><code>net</code></td>
+			</tr>
+			<tr>
+					<td>Environment variables</td>
+					<td><code>--allow-env</code></td>
+					<td><code>env</code></td>
+			</tr>
+			<tr>
+					<td>Child processes</td>
+					<td><code>--allow-child-process</code></td>
+					<td><code>child</code></td>
+			</tr>
+			<tr>
+					<td>Worker threads</td>
+					<td><code>--allow-worker</code></td>
+					<td><code>worker</code></td>
+			</tr>
+			<tr>
+					<td>Native addons</td>
+					<td><code>--allow-addons</code></td>
+					<td><code>addon</code></td>
+			</tr>
+			<tr>
+					<td>WASI</td>
+					<td><code>--allow-wasi</code></td>
+					<td><code>wasi</code></td>
+			</tr>
+			<tr>
+					<td>FFI</td>
+					<td><code>--allow-ffi</code></td>
+					<td><code>ffi</code></td>
+			</tr>
+			<tr>
+					<td>Inspector</td>
+					<td><code>--allow-inspector</code></td>
+					<td><code>inspector</code></td>
+			</tr>
+			<tr>
+					<td>OpenSSL STORE loaders</td>
+					<td><code>--allow-openssl-store</code></td>
+					<td><code>openssl.store</code></td>
+			</tr>
+			<tr>
+					<td>Mounting a virtual file system</td>
+					<td><code>--allow-fs-vfs</code></td>
+					<td>none, as in Node</td>
+			</tr>
+			<tr>
+					<td>Local language model</td>
+					<td><code>--allow-language-model</code></td>
+					<td><code>language-model</code></td>
+			</tr>
+	</tbody>
+</table>
+<p>The last row is Bento&rsquo;s own; Node has no language model.</p>
+<h3 id="unrestricted-launches">Unrestricted launches <a class="heading-anchor" href="#unrestricted-launches" aria-label="Link to this section" data-pagefind-ignore>#</a></h3>
+<ul>
+<li>A <code>bento run</code> launch without <code>--permission</code>, and without a restricted ceiling from an invoking launch, is unrestricted. Guest code holds every permission in the table. It can read and write any file the user can, connect and listen anywhere, see the whole prepared environment, start subprocesses and workers, load native addons, and use the local language model when the build includes it.</li>
+<li><code>process.permission</code> is <code>undefined</code>, as in Node.</li>
+<li>System information is available in every launch, restricted or not, because Node restricts none of it: <code>os.homedir()</code>, <code>os.hostname()</code>, <code>os.userInfo()</code>, <code>os.networkInterfaces()</code>, <code>os.cpus()</code>, the memory, load, uptime, and release queries, and their <code>Deno</code> counterparts.</li>
+<li>Some operations stay unavailable because they are not permissions: importing remote modules, changing the host process&rsquo;s working directory or loading an environment file into it (<code>process.chdir</code>, <code>process.loadEnvFile</code>), and terminating or signalling the host (<code>process.abort</code>, <code>process.kill</code>, <code>Deno.kill</code>). This proposal does not change them.</li>
+</ul>
+<h3 id="restricted-launches">Restricted launches <a class="heading-anchor" href="#restricted-launches" aria-label="Link to this section" data-pagefind-ignore>#</a></h3>
+<ul>
+<li><code>--permission</code>, given before the target, makes the launch restricted: guest code holds only the permissions its <code>--allow-*</code> flags give it.</li>
+<li>The file <code>bento run</code> executes is readable without <code>--allow-fs-read</code>. Only that file is implied: the modules it imports, including installed packages, need read permission.</li>
+<li>For a task, the flags govern the task&rsquo;s nested <code>bento</code> launches, as <a href="#nested-launches">Nested launches</a> describes. Task commands themselves remain trusted host operations that no permission restricts.</li>
+</ul>
+<h3 id="command-line">Command line <a class="heading-anchor" href="#command-line" aria-label="Link to this section" data-pagefind-ignore>#</a></h3>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">bento run [--permission] [--allow-fs-read=PATH]... [--allow-fs-write=PATH]... [--allow-env=NAME]...
+</span></span><span class="line"><span class="cl">          [--allow-net] [--allow-child-process] [--allow-worker] [--allow-addons] [--allow-wasi]
+</span></span><span class="line"><span class="cl">          [--allow-ffi] [--allow-inspector] [--allow-openssl-store] [--allow-fs-vfs]
+</span></span><span class="line"><span class="cl">          [--allow-language-model] [--watch] &lt;script-path | task-name&gt; [args...]</span></span></code></pre></div><ul>
+<li><code>--allow-fs-read</code> and <code>--allow-fs-write</code> require a value, given as <code>--flag=VALUE</code> or <code>--flag VALUE</code>; without one, the launch fails with <code>--allow-fs-read requires an argument</code>. Each may be repeated.
+<ul>
+<li><code>*</code> allows every path.</li>
+<li>Any other value is a path, absolute or relative to the directory <code>bento</code> runs in. A value containing <code>*</code> covers every path that begins with the text before the first <code>*</code>; the text after that <code>*</code> covers nothing, though <code>drop()</code> compares it, as Node does. Without <code>*</code>, an existing directory covers itself and everything beneath it, and anything else (a file, or a path that does not exist yet) covers exactly that path. A directory the guest will create needs a trailing <code>*</code>, as in <code>--allow-fs-write=./build/*</code>.</li>
+<li>A comma is part of the path. When the flag has exactly one value and it contains a comma, Bento prints Node&rsquo;s warning to standard error, naming the flag: <code>The --allow-fs-read CLI flag has changed. Passing a comma-separated list of paths is no longer valid. Documentation can be found at https://nodejs.org/api/permissions.html#file-system-permissions</code>, and continues. As in Node, the script <code>bento run</code> executes counts as one more <code>--allow-fs-read</code> value, so a script launch never prints the warning for reading.</li>
+</ul>
+</li>
+<li><code>--allow-env</code> takes <code>*</code>, a variable name, or a name prefix followed by <code>*</code>, such as <code>APP_*</code>. Values may be repeated or comma-separated, and an empty item between commas, as in <code>--allow-env=PORT,,HOST</code>, is skipped, as in Node. <code>--allow-env</code> without a value fails with <code>--allow-env requires an argument</code>, and an item of any other form, such as <code>A*B</code> or <code>A=B</code>, fails with <code>--allow-env must be '*', a variable name, or a variable name prefix followed by '*'</code>.</li>
+<li>The other flags are boolean and take no value. Giving one a value, as in <code>--allow-net=127.0.0.1:3000</code>, is an error that names the flag.</li>
+<li>Any <code>--allow-*</code> flag without <code>--permission</code> fails the launch before anything runs, with <code>--permission is required</code>.</li>
+<li>These launch errors exit with status 1 and print a message, like Bento&rsquo;s other usage errors.</li>
+<li><code>--allow-read</code>, <code>--allow-write</code>, <code>--allow-language-model=BOOL</code>, and values for <code>--allow-net</code> and <code>--allow-addons</code> are removed. Bento reports them as it reports any unknown or malformed option.</li>
+<li><code>bento run --help</code> lists the flags under a &ldquo;Permissions&rdquo; heading.</li>
+</ul>
+<h3 id="file-system-paths-and-links">File system paths and links <a class="heading-anchor" href="#file-system-paths-and-links" aria-label="Link to this section" data-pagefind-ignore>#</a></h3>
+<ul>
+<li>Bento resolves each path value to its real location before comparing it, as it does today. A value with <code>*</code> has its existing directory part resolved and the rest kept as written. On macOS, <code>--allow-fs-read=/tmp/app</code> therefore covers <code>/private/tmp/app</code>.</li>
+<li>Following file system operations check the fully resolved target, so a link inside an allowed directory that points outside it is denied. No-follow operations keep today&rsquo;s behavior.</li>
+<li>In a restricted launch, creating a symbolic link requires <code>--allow-fs-read=*</code> and <code>--allow-fs-write=*</code>, because a scoped permission cannot vouch for a target resolved later. This is today&rsquo;s rule, restated in the new flags.</li>
+<li>Listening on or connecting to a Unix-domain socket path needs only <code>--allow-net</code>, as in Node; the file system permissions do not apply to the socket path.</li>
+</ul>
+<h3 id="environment-variables">Environment variables <a class="heading-anchor" href="#environment-variables" aria-label="Link to this section" data-pagefind-ignore>#</a></h3>
+<ul>
+<li>An unrestricted instance sees the whole prepared environment: inherited variables, the project&rsquo;s environment files, and the watch-mode <code>NODE_ENV</code> default, with the precedence <a href="/bento/pr-preview/pr-278/guides/tasks-and-environment/">Tasks and Environment</a> describes.</li>
+<li>When a restricted instance starts, Bento removes every variable that <code>--allow-env</code> does not match, except:
+<ul>
+<li>the variables in Node&rsquo;s always-kept list at v27.0.0-alpha.0.2.0 (<code>src/permission/env_permission.cc</code>); and</li>
+<li>the values Bento itself prepared for the launch: those read from the project&rsquo;s environment files, and the watch-mode <code>NODE_ENV</code> default. These are Bento&rsquo;s counterpart of Node&rsquo;s <code>--env-file</code> values. When a variable comes from both an environment file and the inherited environment and <code>--allow-env</code> does not match it, the inherited value is removed and the file&rsquo;s value is kept.</li>
+</ul>
+</li>
+<li>An inherited <code>NODE_ENV</code> is not kept unless <code>--allow-env</code> matches it, as in Node.</li>
+<li>Reading a removed variable returns <code>undefined</code>. The first read of each removed variable emits a process warning with Node&rsquo;s text: <code>The permission model removed the environment variable &quot;NAME&quot; at startup. Use --allow-env to manage permissions.</code></li>
+<li>Guest code may set, change, and delete any variable at runtime. These changes affect only the instance&rsquo;s environment, never the embedding process&rsquo;s.</li>
+<li>Subprocesses a guest starts receive the instance&rsquo;s environment after removal. Task commands still receive the whole prepared environment.</li>
+</ul>
+<h3 id="subprocesses">Subprocesses <a class="heading-anchor" href="#subprocesses" aria-label="Link to this section" data-pagefind-ignore>#</a></h3>
+<ul>
+<li><code>node:child_process</code> (<code>spawn</code>, <code>exec</code>, <code>execFile</code>, <code>fork</code>, and their synchronous forms) and <code>Deno.Command</code> work in unrestricted instances, and in restricted instances allowed <code>--allow-child-process</code>. Otherwise they throw Node&rsquo;s <code>ERR_ACCESS_DENIED</code> with permission <code>ChildProcess</code>, and no process starts.</li>
+<li>A child process runs with the user&rsquo;s full authority. No permission restricts it, so allowing child processes in a restricted launch lets the code escape every other restriction. The guides say so beside the flag.</li>
+<li>When an instance that is denied anything starts a process, Bento adds <code>BENTO_PERMISSION_CEILING</code> to the child&rsquo;s environment, describing the instance&rsquo;s permissions at that moment: every restricted instance, and an unrestricted embedding with at least one denial. A <code>bento</code> started by the child stays within them, as in <a href="#nested-launches">Nested launches</a>. Bento does not change <code>NODE_OPTIONS</code>.</li>
+<li><code>subprocess.kill()</code> signals the child. <code>process.kill()</code> stays unavailable, as above.</li>
+<li><code>process.execPath</code> is the <code>bento</code> executable, and Bento does not yet accept Node&rsquo;s command-line options. <code>fork()</code>, and any code that starts <code>process.execPath</code> with Node&rsquo;s options, therefore fails with Bento&rsquo;s usage error from the child. The guides record this limitation until Bento accepts Node&rsquo;s command line.</li>
+</ul>
+<h3 id="workers">Workers <a class="heading-anchor" href="#workers" aria-label="Link to this section" data-pagefind-ignore>#</a></h3>
+<ul>
+<li><code>worker_threads.Worker</code> and the Web <code>Worker</code> work in unrestricted instances and in restricted instances allowed <code>--allow-worker</code>. Otherwise they throw Node&rsquo;s <code>ERR_ACCESS_DENIED</code> with permission <code>WorkerThreads</code>.</li>
+<li>As in Node, every thread holds permissions of its own. A worker starts with the permissions the launch started with, whatever its creator has dropped; drops made in one thread, the main thread or a worker, never reach another. A worker&rsquo;s <code>execArgv</code> cannot change its permissions, and Deno&rsquo;s <code>deno.permissions</code> worker option still throws <code>NotSupported</code>.</li>
+<li>As in Node 26.13.1, a worker may also read everything beneath the working directory, even when the launch may not. That read stays in the worker: the ceiling a process the worker starts receives leaves it out, as a Node child process receives only its flags. A worker script outside what the worker may read fails inside the worker and reaches the <code>Worker</code>&rsquo;s <code>'error'</code> event, not <code>new Worker()</code>.</li>
+<li>As in Node, a worker&rsquo;s environment starts as a copy of its creator&rsquo;s. Its writes and drops stay in that copy, and the processes it starts receive it. A worker created with <code>SHARE_ENV</code> does not own the environment it reads, so dropping <code>env</code> there throws Node 27&rsquo;s <code>ERR_INVALID_STATE</code>.</li>
+</ul>
+<h3 id="native-addons">Native addons <a class="heading-anchor" href="#native-addons" aria-label="Link to this section" data-pagefind-ignore>#</a></h3>
+<ul>
+<li>Native addons load in unrestricted instances and in restricted instances allowed <code>--allow-addons</code>. Otherwise loading throws Node&rsquo;s <code>ERR_DLOPEN_DISABLED</code> error, and the addon&rsquo;s native code never runs.</li>
+<li>A loaded addon runs native code inside the <code>bento</code> process, outside every permission. The guides keep saying so.</li>
+</ul>
+<h3 id="wasi-ffi-the-inspector-openssl-store-loaders-and-virtual-file-systems">WASI, FFI, the inspector, OpenSSL STORE loaders, and virtual file systems <a class="heading-anchor" href="#wasi-ffi-the-inspector-openssl-store-loaders-and-virtual-file-systems" aria-label="Link to this section" data-pagefind-ignore>#</a></h3>
+<p>Bento accepts these flags, records them, and reports them through <code>process.permission.has()</code>. Where Bento provides the API a flag governs, the permission gates it with Node&rsquo;s error. Where it does not, the API fails as it does today. Providing those APIs is outside this proposal.</p>
+<h3 id="the-local-language-model">The local language model <a class="heading-anchor" href="#the-local-language-model" aria-label="Link to this section" data-pagefind-ignore>#</a></h3>
+<p>An unrestricted instance may use the local language model when the build includes a backend. A restricted instance needs <code>--allow-language-model</code>; without it, <code>LanguageModel.availability()</code> reports <code>unavailable</code> and <code>LanguageModel.create()</code> rejects with <code>NotAllowedError</code>, as <a href="/bento/pr-preview/pr-278/proposals/0002-web-prompt-api/">proposal 0002</a> specifies.</p>
+<h3 id="denials">Denials <a class="heading-anchor" href="#denials" aria-label="Link to this section" data-pagefind-ignore>#</a></h3>
+<ul>
+<li>In a restricted instance, a denied operation throws what Node 26.13.1 throws for the same operation: the same error code, <code>permission</code>, <code>resource</code> when Node includes one, and message. Network denials reach guest code through the same paths as in Node; a denied <code>fetch</code>, for example, rejects with an error whose <code>cause</code> is the <code>ERR_ACCESS_DENIED</code> error.</li>
+<li><code>Deno</code> namespace APIs throw the same errors as their Node counterparts. The language model keeps the Web API&rsquo;s <code>NotAllowedError</code>.</li>
+<li>The CLI reports an uncaught denial as a permission failure, with the source location Bento shows today, and exits with status 1.</li>
+</ul>
+<h3 id="processpermission"><code>process.permission</code> <a class="heading-anchor" href="#processpermission" aria-label="Link to this section" data-pagefind-ignore>#</a></h3>
+<ul>
+<li><code>process.permission</code> is defined in every instance that is denied anything: every restricted instance, and an unrestricted embedding with at least one denial. Workers of such an instance have it too.</li>
+<li><code>has(scope[, reference])</code> takes the scopes in the table plus <code>fs</code>, and returns <code>false</code> for any other scope. For the file system scopes, the reference may be a path string relative to <code>process.cwd()</code>, a <code>file:</code> URL, or a <code>Uint8Array</code> of path bytes, and is resolved to its real location as checks are. For <code>env</code>, the reference is a variable name. Other scopes ignore the reference. <code>has()</code> without a reference answers whether the whole scope is allowed: <code>has('fs.read')</code> is <code>true</code> only after <code>--allow-fs-read=*</code>.</li>
+<li><code>drop(scope[, reference])</code> irreversibly removes the whole scope, or with a reference, the one allowance given by exactly that value. A reference that matches no allowance changes nothing, as in Node 26.13.1. Dropping <code>env</code> with a name removes that variable from the environment. Dropping the whole <code>env</code> scope removes every variable except the always-kept ones.</li>
+<li>A drop affects only the thread that makes it, as in Node, and the ceiling given to processes that thread starts afterward. Files, sockets, child processes, and workers that are already open stay open.</li>
+<li><code>Deno.permissions.query()</code> reports the instance&rsquo;s permissions in Deno&rsquo;s vocabulary. <code>request()</code> and <code>revoke()</code> still fail with <code>NotSupported</code>.</li>
+</ul>
+<h3 id="nested-launches">Nested launches <a class="heading-anchor" href="#nested-launches" aria-label="Link to this section" data-pagefind-ignore>#</a></h3>
+<ul>
+<li><code>BENTO_GRANT_CEILING</code> is renamed <code>BENTO_PERMISSION_CEILING</code>. A task command, or a process started by an instance that is denied anything, receives the ceiling of the launch or instance it came from.</li>
+<li>A nested launch without <code>--permission</code> holds exactly its ceiling&rsquo;s permissions. Under an unrestricted ceiling it is unrestricted; under a restricted one it is restricted the same way.</li>
+<li>A nested launch with <code>--permission</code> holds exactly what its own flags and its entrypoint allow, the same as a launch from the shell. Each flag must fit within the ceiling: a flag that asks for more fails before any guest code runs, naming the flag and the inherited limit. Permissions its flags do not mention are denied even when the ceiling holds them.</li>
+<li>A nested launch&rsquo;s entrypoint is implicitly readable only when the ceiling&rsquo;s read permission covers it.</li>
+</ul>
+<h3 id="where-bento-differs-from-node">Where Bento differs from Node <a class="heading-anchor" href="#where-bento-differs-from-node" aria-label="Link to this section" data-pagefind-ignore>#</a></h3>
+<p>These are the only intended differences from Node 26.13.1, and from Node v27.0.0-alpha.0.2.0 for the environment:</p>
+<ul>
+<li><strong>Paths are compared at their real locations, and links are followed before checking.</strong> Node compares paths as written and documents following links outside the granted paths as a known limitation.</li>
+<li><strong>Boolean flags reject values.</strong> Node accepts <code>--allow-net=anything</code> and allows every host. Bento rejects the value, so a command written for Bento&rsquo;s earlier <code>--allow-net=HOST</code> cannot silently allow every host.</li>
+<li><strong>Workers keep the launch&rsquo;s permissions whatever their <code>execArgv</code>.</strong> In Node, a worker created with an explicit <code>execArgv</code> loses the parent&rsquo;s permission model.</li>
+<li><strong>Nested launches are bounded.</strong> A nested <code>bento</code> cannot widen its ceiling. Node passes its flags to child Node processes, which can add their own.</li>
+<li><strong><code>process.permission</code> exists in an unrestricted embedding that denies something.</strong> Node has no such configuration.</li>
+<li><strong>Bento prints none of Node&rsquo;s <code>ExperimentalWarning</code> or <code>SecurityWarning</code> messages about permission flags.</strong> Those report Node&rsquo;s own stability levels. The comma warning and the removed-variable warning are kept, because they explain an outcome.</li>
+<li><strong>Command-line errors exit with status 1</strong>, Bento&rsquo;s status for usage errors. Node exits with 9 when a flag is missing its argument.</li>
+</ul>
+<h3 id="rust-embedding-api">Rust embedding API <a class="heading-anchor" href="#rust-embedding-api" aria-label="Link to this section" data-pagefind-ignore>#</a></h3>
+<ul>
+<li><code>RuntimeConfig::new(project_root, permissions)</code> takes a required <code>Permissions</code> value, and <code>RuntimeConfig.permissions</code> replaces <code>RuntimeConfig.grants</code>. <code>Permissions</code> implements no <code>Default</code>, and no constructor chooses a mode on the host&rsquo;s behalf.</li>
+<li>A <code>Permissions</code> value is either unrestricted, optionally with denials, or restricted, with allowances. Nothing about the CLI is implicit in the library: a restricted embedding gets no implied entrypoint read, and the environment rules apply to the <code>RuntimeConfig.env</code> map the host supplies.</li>
+<li>A host may keep variables it prepared itself, as the CLI keeps the values from environment files, by naming them in <code>RuntimeConfig.kept_env</code>: a restricted instance keeps them even when its allowances do not cover them. An explicit denial still removes such a variable.</li>
+<li>Restricted allowances and unrestricted denials are exactly as specific as Node&rsquo;s flags, no more and no less:
+<ul>
+<li>Reading and writing files: all, or a set of canonical paths and wildcard patterns, matched with the CLI&rsquo;s semantics.</li>
+<li>Environment variables: all, or a set of names and prefix patterns.</li>
+<li>Network, child processes, workers, native addons, WASI, FFI, the inspector, OpenSSL STORE loaders, mounting a virtual file system, and the local language model: each allowed or denied as a whole. The library cannot limit the network to particular endpoints or native addons to particular paths, just as the CLI cannot.</li>
+</ul>
+</li>
+<li>A denial takes away exactly what the matching allowance would give. Reading a denied path throws Node&rsquo;s <code>ERR_ACCESS_DENIED</code> with permission <code>FileSystemRead</code>, as in a restricted instance, while other paths stay readable. Denied environment variables are removed at startup unless they are always kept, and denying the whole environment removes every variable except the always-kept ones.</li>
+<li>In an unrestricted instance, each permission that is not denied is held as if allowed with <code>*</code>. <code>has()</code> without a reference answers <code>false</code> for a kind with any denial. As in Node for a <code>*</code> allowance, <code>drop()</code> with a reference changes nothing, and <code>drop()</code> without one removes the whole kind.</li>
+<li><code>bento_host::canonical_path</code> and <code>package_lookup_paths</code> keep their roles for building canonical path allowances.</li>
+</ul>
+<h3 id="documentation-and-fixtures">Documentation and fixtures <a class="heading-anchor" href="#documentation-and-fixtures" aria-label="Link to this section" data-pagefind-ignore>#</a></h3>
+<p><a href="/bento/pr-preview/pr-278/guides/running-with-bento/">Running with Bento</a>, <a href="/bento/pr-preview/pr-278/guides/embedding-bento/">Embedding Bento</a>, <a href="/bento/pr-preview/pr-278/guides/node-compatibility/">Node Compatibility</a>, <a href="/bento/pr-preview/pr-278/guides/tasks-and-environment/">Tasks and Environment</a>, <a href="/bento/pr-preview/pr-278/guides/prompt-api/">Using the Prompt API</a>, and the guest-book embedding example are rewritten from this proposal. The guest-book fixture&rsquo;s tasks, the examples, the benchmark harness, and CI&rsquo;s preview commands move to the new flags.</p>
+<h2 id="compatibility">Compatibility <a class="heading-anchor" href="#compatibility" aria-label="Link to this section" data-pagefind-ignore>#</a></h2>
+<p>This change breaks existing commands and Rust callers. Nothing stored needs migrating.</p>
+<ul>
+<li>A command without flags now runs unrestricted. Anyone who relied on a bare <code>bento run</code> to contain code must add <code>--permission</code>. The guides say this first.</li>
+<li>Commands using the old flags fail until rewritten:</li>
+</ul>
+<table>
+	<thead>
+			<tr>
+					<th>Before</th>
+					<th>After</th>
+			</tr>
+	</thead>
+	<tbody>
+			<tr>
+					<td><code>--allow-read</code> / <code>--allow-read=a,b</code></td>
+					<td><code>--permission --allow-fs-read=*</code> / <code>--permission --allow-fs-read=a --allow-fs-read=b</code></td>
+			</tr>
+			<tr>
+					<td><code>--allow-write=data</code></td>
+					<td><code>--permission --allow-fs-write=data</code> (add <code>/*</code> when <code>data</code> does not exist yet)</td>
+			</tr>
+			<tr>
+					<td><code>--allow-net</code> / <code>--allow-net=host:port</code></td>
+					<td><code>--permission --allow-net</code> (every host)</td>
+			</tr>
+			<tr>
+					<td><code>--allow-env=A,B</code></td>
+					<td><code>--permission --allow-env=A,B</code></td>
+			</tr>
+			<tr>
+					<td><code>--allow-addons</code> / <code>--allow-addons=path</code></td>
+					<td><code>--permission --allow-addons</code> (every path)</td>
+			</tr>
+			<tr>
+					<td><code>--allow-language-model</code> / <code>=false</code></td>
+					<td><code>--permission --allow-language-model</code> / <code>--permission</code> without it</td>
+			</tr>
+	</tbody>
+</table>
+<ul>
+<li>In a restricted instance, ungranted environment variables are removed rather than hidden, guest writes to any variable succeed, and values from the project&rsquo;s environment files are visible.</li>
+<li>A nested launch that passes <code>--permission</code> no longer inherits the permissions its flags leave out.</li>
+<li>Code that checks for Deno&rsquo;s <code>NotCapable</code> or <code>PermissionDenied</code> errors must check for Node&rsquo;s <code>ERR_ACCESS_DENIED</code> and <code>ERR_DLOPEN_DISABLED</code> instead.</li>
+<li>Rust callers pass a <code>Permissions</code> value to <code>RuntimeConfig::new</code>; <code>Grants</code>, <code>GrantRequest</code>, and <code>RuntimeConfig.grants</code> are replaced. A host that limited the network to particular endpoints, or native addons to particular paths, can now only allow or deny each as a whole.</li>
+<li>For the CLI, this replaces proposal 0001&rsquo;s deny-by-default flags, its refusal of subprocesses and system information, and proposal 0002&rsquo;s requirement that the CLI grant the language model explicitly. For the library, proposal 0002&rsquo;s default of no model access becomes the host&rsquo;s explicit choice. Neither proposal is superseded as a whole.</li>
+</ul>
+<h2 id="implications-on-adoption">Implications on adoption <a class="heading-anchor" href="#implications-on-adoption" aria-label="Link to this section" data-pagefind-ignore>#</a></h2>
+<p>Nothing new is installed. Projects and scripts that pass the old flags must rewrite them using the table above. Running untrusted code now requires <code>--permission</code>, and the guides say so before anything else about permissions. A release containing this change can be reverted without data migration.</p>
+<h2 id="scope">Scope <a class="heading-anchor" href="#scope" aria-label="Link to this section" data-pagefind-ignore>#</a></h2>
+<ul>
+<li>Unrestricted CLI launches, <code>--permission</code>, and the flags, syntax, and errors above.</li>
+<li>Enforcement of each permission, including the environment rules, worker gating, and enabling guest subprocesses.</li>
+<li>Making system information available in every launch.</li>
+<li>Node-shaped denial errors and <code>process.permission</code> with <code>has()</code> and <code>drop()</code>.</li>
+<li>Nested-launch ceilings under the new rules.</li>
+<li>The <code>Permissions</code> embedding API.</li>
+<li>Differential tests against Node 26.13.1, and Node v27.0.0-alpha.0.2.0 for the environment, for every behavior Node shares, plus tests for each listed difference.</li>
+<li>The rewritten guides and the migrated fixtures, examples, benchmark harness, and CI commands.</li>
+</ul>
+<h3 id="out-of-scope">Out of scope <a class="heading-anchor" href="#out-of-scope" aria-label="Link to this section" data-pagefind-ignore>#</a></h3>
+<ul>
+<li>Node&rsquo;s audit mode (<code>--permission-audit</code>). It reports instead of denying and is a feature of its own (<a href="https://github.com/bento-js/bento/issues/261">#261</a>).</li>
+<li>Reading permissions from Node&rsquo;s configuration file (<code>--config-file</code>&rsquo;s <code>permission</code> namespace). Bento does not read Node configuration files at all yet (<a href="https://github.com/bento-js/bento/issues/262">#262</a>).</li>
+<li>Accepting Node&rsquo;s command line, so that <code>process.execPath</code>, <code>fork()</code>, and <code>#!/usr/bin/env node</code> executables work under Bento. This is a separate feature with its own decisions (<a href="https://github.com/bento-js/bento/issues/260">#260</a>).</li>
+<li>Implementing <code>node:wasi</code>, <code>node:ffi</code>, inspector sessions, OpenSSL STORE loaders, or <code>node:vfs</code>. Their flags are recorded here; the APIs are Node compatibility work.</li>
+<li><code>process.chdir</code>, <code>process.loadEnvFile</code>, and <code>process.kill</code>. These are Node compatibility questions about the host process, not permissions (<a href="https://github.com/bento-js/bento/issues/91">#91</a>).</li>
+<li><code>--deny-*</code> flags on the command line. Node has none.</li>
+<li>Restricting child processes to particular commands. Node 26 has no such form.</li>
+</ul>
+<h2 id="preview">Preview <a class="heading-anchor" href="#preview" aria-label="Link to this section" data-pagefind-ignore>#</a></h2>
+<ul>
+<li>Artifact: the macOS arm64 <code>bento</code> executable archive that CI publishes for this pull request.</li>
+<li>Reason: the change is the CLI&rsquo;s and runtime&rsquo;s behavior, and the executable is the cheapest way to exercise it. The reviewer runs freshly scaffolded Vite, Astro, and React Router projects without flags; runs the same <code>--permission</code> scripts under <code>bento</code> and Node 26.13.1 side by side; and builds the guest-book embedding example from the branch to exercise the <code>Permissions</code> API.</li>
+</ul>
+<h2 id="policies-and-decisions-checked">Policies and decisions checked <a class="heading-anchor" href="#policies-and-decisions-checked" aria-label="Link to this section" data-pagefind-ignore>#</a></h2>
+<ul>
+<li>policy.0001 (prefer VoidZero crates) does not apply: permissions involve no parsing, transformation, or resolution role. Any path-matching code Bento adds is its own.</li>
+<li><code>decisions/</code> holds no decisions.</li>
+<li><code>VISION.md</code>: the CLI states its default openly, and embedders state theirs through a required argument, which honors &ldquo;make host authority explicit&rdquo; and &ldquo;the host decides what code may do&rdquo;. The MVP&rsquo;s &ldquo;host-controlled filesystem, networking, and process capabilities&rdquo; remain. The vision&rsquo;s revision history records this change when it ships.</li>
+</ul>
+<h2 id="future-directions">Future directions <a class="heading-anchor" href="#future-directions" aria-label="Link to this section" data-pagefind-ignore>#</a></h2>
+<ul>
+<li>Audit mode (<a href="https://github.com/bento-js/bento/issues/261">#261</a>), reading permissions from Node configuration files (<a href="https://github.com/bento-js/bento/issues/262">#262</a>), and accepting Node&rsquo;s command line (<a href="https://github.com/bento-js/bento/issues/260">#260</a>) each extend this model toward Node.</li>
+<li>When Node 27 is released, its permission model may differ from both Node 26 and the alpha&rsquo;s <code>--allow-env</code>. Following it would be a new proposal.</li>
+<li>Scopes finer than Node&rsquo;s flags, such as limiting the network to particular hosts and ports or native addons to particular paths. Bento had both before this proposal. This first version matches Node&rsquo;s all-or-nothing flags in the CLI and the library alike, and a later proposal could add either scope back to one or both.</li>
+</ul>
+<h2 id="alternatives-considered">Alternatives considered <a class="heading-anchor" href="#alternatives-considered" aria-label="Link to this section" data-pagefind-ignore>#</a></h2>
+<ul>
+<li><strong>Keep denying everything by default, as Deno does.</strong> This makes a developer&rsquo;s own project the hard case, and the tools Bento needs to run assume Node&rsquo;s default.</li>
+<li><strong>Restrict a launch whenever it passes any <code>--allow-*</code> flag, without <code>--permission</code>.</strong> Mark chose Node 26&rsquo;s switch for parity; Node 26 rejects <code>--allow-*</code> without it.</li>
+<li><strong>Restrict only the kinds a launch names.</strong> One flag would then sandbox nothing else, and the flags would mean something different from Node&rsquo;s.</li>
+<li><strong>Keep Bento&rsquo;s endpoint-scoped network and path-scoped addon permissions, in the CLI or in the library.</strong> Mark chose Node&rsquo;s all-or-nothing permissions for both, everywhere, so this first version is consistent and no Node flag gets a different meaning. Finer scopes are a possible future direction.</li>
+<li><strong>Follow Node 26 exactly and leave the environment unrestricted.</strong> Mark chose to keep environment restriction, with Node 27&rsquo;s syntax so Bento will not drift from it.</li>
+<li><strong>Compare paths as written, as Node does.</strong> Node documents following links outside the granted paths as a limitation, and Bento&rsquo;s resolved checks already exist and are stricter.</li>
+<li><strong>Accept and ignore boolean flag values, as Node does.</strong> A command written for Bento&rsquo;s earlier <code>--allow-net=HOST</code> would then silently allow every host.</li>
+<li><strong>Give the library a default, restricted or unrestricted.</strong> Mark chose a required argument, so every embedder states the intention.</li>
+<li><strong>Leave subprocesses to a later proposal.</strong> Mark chose to include them: without them, &ldquo;unrestricted&rdquo; would still exclude one of Node&rsquo;s permissions, and <code>--allow-child-process</code> would be a flag that does nothing.</li>
+<li><strong>Let unrestricted embeddings deny only whole kinds, or also deny individual endpoints and addon paths.</strong> Mark chose denials exactly as specific as Node&rsquo;s flags: paths and patterns for files, names and prefixes for the environment, and whole kinds for everything else.</li>
+<li><strong>Keep project environment-file values hidden from restricted instances, as today.</strong> Node keeps the values of the environment files an operator names, and Bento&rsquo;s project environment files are their counterpart.</li>
+</ul>
+<h2 id="open-questions">Open questions <a class="heading-anchor" href="#open-questions" aria-label="Link to this section" data-pagefind-ignore>#</a></h2>
+<p>None.</p>
+<h2 id="acknowledgments">Acknowledgments <a class="heading-anchor" href="#acknowledgments" aria-label="Link to this section" data-pagefind-ignore>#</a></h2>
+<p>Node&rsquo;s permission model documentation and its observed behavior in Node 26.13.1 shaped every flag, error, and API in this proposal.</p>
+
+<p class="source-link" data-pagefind-ignore><a href="https://github.com/bento-js/bento/blob/main/proposals/0003-node-permission-model.md">View source</a></p>
+
+  </article>
+<aside class="toc" aria-label="On this page">
+  <p class="toc__title">On this page</p>
+  <nav id="TableOfContents">
+  <ul>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#motivation">Motivation</a></li>
+    <li><a href="#domain-grounding">Domain grounding</a>
+      <ul>
+        <li><a href="#established-context">Established context</a></li>
+        <li><a href="#relevant-constraints-and-principles">Relevant constraints and principles</a></li>
+        <li><a href="#quality-bar">Quality bar</a></li>
+        <li><a href="#remaining-uncertainty">Remaining uncertainty</a></li>
+      </ul>
+    </li>
+    <li><a href="#existing-baseline">Existing baseline</a></li>
+    <li><a href="#proposed-solution">Proposed solution</a></li>
+    <li><a href="#detailed-design">Detailed design</a>
+      <ul>
+        <li><a href="#vocabulary">Vocabulary</a></li>
+        <li><a href="#unrestricted-launches">Unrestricted launches</a></li>
+        <li><a href="#restricted-launches">Restricted launches</a></li>
+        <li><a href="#command-line">Command line</a></li>
+        <li><a href="#file-system-paths-and-links">File system paths and links</a></li>
+        <li><a href="#environment-variables">Environment variables</a></li>
+        <li><a href="#subprocesses">Subprocesses</a></li>
+        <li><a href="#workers">Workers</a></li>
+        <li><a href="#native-addons">Native addons</a></li>
+        <li><a href="#wasi-ffi-the-inspector-openssl-store-loaders-and-virtual-file-systems">WASI, FFI, the inspector, OpenSSL STORE loaders, and virtual file systems</a></li>
+        <li><a href="#the-local-language-model">The local language model</a></li>
+        <li><a href="#denials">Denials</a></li>
+        <li><a href="#processpermission"><code>process.permission</code></a></li>
+        <li><a href="#nested-launches">Nested launches</a></li>
+        <li><a href="#where-bento-differs-from-node">Where Bento differs from Node</a></li>
+        <li><a href="#rust-embedding-api">Rust embedding API</a></li>
+        <li><a href="#documentation-and-fixtures">Documentation and fixtures</a></li>
+      </ul>
+    </li>
+    <li><a href="#compatibility">Compatibility</a></li>
+    <li><a href="#implications-on-adoption">Implications on adoption</a></li>
+    <li><a href="#scope">Scope</a>
+      <ul>
+        <li><a href="#out-of-scope">Out of scope</a></li>
+      </ul>
+    </li>
+    <li><a href="#preview">Preview</a></li>
+    <li><a href="#policies-and-decisions-checked">Policies and decisions checked</a></li>
+    <li><a href="#future-directions">Future directions</a></li>
+    <li><a href="#alternatives-considered">Alternatives considered</a></li>
+    <li><a href="#open-questions">Open questions</a></li>
+    <li><a href="#acknowledgments">Acknowledgments</a></li>
+  </ul>
+</nav>
+</aside>
+
+</div>
+
+    </main><footer class="site-footer">
+  <span>Bento</span>
+  <a href="https://github.com/bento-js/bento">Repository</a>
+</footer>
+<dialog class="search" aria-label="Search" data-search-base="/bento/pr-preview/pr-278/" data-search-bundle="/bento/pr-preview/pr-278/pagefind/">
+  <div class="search__ui" id="search-ui"></div>
+  <p class="search__unavailable" hidden>Search runs over a built site. Build it with <code>mise run docs:build</code> and serve <code>docs/public</code>.</p>
+</dialog>
+
+  </body>
+</html>
