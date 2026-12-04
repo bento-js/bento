@@ -1,16 +1,6 @@
 import type { AssetServer } from "remix/assets";
 
-import {
-    chmod,
-    mkdir,
-    mkdtemp,
-    readdir,
-    readFile,
-    realpath,
-    rename,
-    rm,
-    writeFile,
-} from "node:fs/promises";
+import { readFile, realpath } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
@@ -19,6 +9,7 @@ import { createAssetServer } from "remix/assets";
 import type { PublicSnapshot } from "./model.ts";
 
 import { exportScriptGraph, PACKAGE_MOUNT, siteFile } from "./assets.ts";
+import { assertOwnedOutput, publishSite } from "./output.ts";
 import { renderShell } from "./shell.ts";
 import { validateSnapshot } from "./validate.ts";
 
@@ -26,7 +17,6 @@ const APP_ROOT = path.resolve(import.meta.dirname, "..");
 const ENTRY = path.join(APP_ROOT, "publication/public/entry.tsx");
 const STYLESHEET = path.join(APP_ROOT, "app/ui/public/base.css");
 const DEFAULT_BASE = "/bento/compat/";
-const SITE_ENTRIES = [".nojekyll", "assets", "index.html", "snapshot.json"];
 // Sources, dependencies and private results: output never lands inside these.
 const PROTECTED = [
     ".data",
@@ -57,7 +47,7 @@ export async function buildSite(options: BuildSiteOptions): Promise<void> {
     let snapshot = validateSnapshot(JSON.parse(await readFile(snapshotPath, "utf8")));
     let files = await compileSite(basePath, snapshot);
     await assertPublic(files);
-    await publish(outputDirectory, files);
+    await publishSite(outputDirectory, files);
 }
 
 function checkBasePath(basePath: string) {
@@ -85,14 +75,7 @@ async function checkOutput(output: string, snapshotPath: string) {
     }
     if (within(await realLocation(snapshotPath), target)) throw refuse("it holds the snapshot");
 
-    let entries = await readdir(target).catch((error: NodeJS.ErrnoException) => {
-        if (error.code === "ENOENT") return [];
-        throw error.code === "ENOTDIR" ? refuse("it is not a directory") : error;
-    });
-    let foreign = entries.filter(entry => !SITE_ENTRIES.includes(entry));
-    if (foreign.length > 0) {
-        throw refuse(`it holds files an earlier site build did not write (${foreign.join(", ")})`);
-    }
+    await assertOwnedOutput(target);
     return target;
 }
 
@@ -162,24 +145,6 @@ async function assertPublic(files: Map<string, string>) {
         for (let marker of markers) {
             if (text.includes(marker)) throw new Error(`${file} would publish ${marker}.`);
         }
-    }
-}
-
-async function publish(output: string, files: Map<string, string>) {
-    await mkdir(path.dirname(output), { recursive: true });
-    let staging = await mkdtemp(path.join(path.dirname(output), `.${path.basename(output)}-`));
-    try {
-        for (let [file, contents] of files) {
-            let destination = path.join(staging, ...file.split("/"));
-            await mkdir(path.dirname(destination), { recursive: true });
-            await writeFile(destination, contents);
-        }
-        await chmod(staging, 0o755);
-        await rm(output, { recursive: true, force: true });
-        await rename(staging, output);
-    } catch (error) {
-        await rm(staging, { recursive: true, force: true });
-        throw error;
     }
 }
 

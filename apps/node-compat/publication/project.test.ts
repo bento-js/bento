@@ -116,3 +116,11 @@ it("rejects fabricated totals, false completion, and non-string statuses", () =>
     Object.assign(status.runs[0]!.behavior[0]!.bento, { status: ["failed"] });
     assert.throws(() => validateSnapshot(status));
 });
+
+it("rejects path-like behavior module labels", () => {
+    for (let module of ["file:/Users/alice/secret", "/Users/alice/secret", "C:\\Users\\alice"]) {
+        let input = privateReport();
+        input.behavior[0]!.module = module;
+        assert.throws(() => projectSnapshot([input], "2026-12-04T00:00:00.000Z"));
+    }
+});

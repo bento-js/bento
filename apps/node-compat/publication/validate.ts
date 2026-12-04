@@ -109,7 +109,7 @@ function execution(value: unknown) {
 function behavior(value: unknown) {
     let row = object(value, ["id", "module", "node", "bento"], "behavior");
     text(row.id, TEST_ID, "behavior.id");
-    text(row.module, /^[a-zA-Z][a-zA-Z0-9_:/-]{0,127}$/, "behavior.module");
+    text(row.module, /^[a-zA-Z][a-zA-Z0-9_]{0,127}$/, "behavior.module");
     execution(row.node);
     execution(row.bento);
 }

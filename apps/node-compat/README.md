@@ -71,7 +71,7 @@ The root `mise run check` also checks this app. Tests use the fixture's `remix/t
 
 ## Publish to GitHub Pages
 
-The public dashboard lives at <https://bento-js.github.io/bento/compat/> alongside the documentation. GitHub Pages serves a static snapshot; it cannot execute tests or read your local SQLite database. Filtering, pagination, history, comparisons, and test details run in the browser.
+The production dashboard lives at <https://bento-js.github.io/bento/compat/> alongside the documentation. GitHub Pages serves a static snapshot; it cannot execute tests or read your local SQLite database. Filtering, pagination, history, comparisons, and test details run in the browser.
 
 After collecting new evidence locally, prepare a public snapshot and build the site from the repository root:
 
@@ -85,6 +85,8 @@ mise run compat:site
 Review and commit the updated snapshot through a pull request. The existing documentation workflow builds the dashboard into its `compat/` subdirectory and publishes both together, preserving pull-request previews. Changes to the local database alone do not update the public site. The snapshot shows when its data was prepared and when each measurement ran.
 
 The app-level build writes `dist/site`; `PAGES_BASE` controls its absolute URL prefix, defaulting to `/bento/compat/`. Links use hash routes so copied links and refreshes work on GitHub Pages without a server. The local Node/SQLite dashboard keeps its original routes and full diagnostics.
+
+The builder replaces only an empty directory or an unchanged earlier export, verified against `compat-manifest.json`. Added or modified files cause it to stop rather than delete them. If you keep other files in an output directory, choose a new empty directory with `--out`. Do not edit the output while a build is running; concurrent builds need separate output directories.
 
 ## Methodology references
 

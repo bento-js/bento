@@ -9,6 +9,7 @@ import { it } from "remix/test";
 import type { PublicSnapshot } from "./model.ts";
 
 import { buildSite } from "./build.ts";
+import { OUTPUT_MANIFEST, publishSite } from "./output.ts";
 
 const APP_ROOT = path.resolve(import.meta.dirname, "..");
 const PREVIEW_BASE = "/bento/pr-preview/pr-7/compat/";
@@ -93,7 +94,7 @@ it("serves every URL from static files under a preview base", { timeout: 120_000
     let files = await listFiles(outputDirectory);
 
     for (let file of files) {
-        let shell = ["index.html", "snapshot.json", ".nojekyll"].includes(file);
+        let shell = ["index.html", "snapshot.json", ".nojekyll", OUTPUT_MANIFEST].includes(file);
         assert.ok(shell || /^assets\/[^.][^%]*\.(?:js|css)$/.test(file), file);
         if (file !== ".nojekyll") assert.doesNotMatch(file, /(?:^|\/)\./);
     }
@@ -142,9 +143,13 @@ it("serves every URL from static files under a preview base", { timeout: 120_000
 
 it("replaces its own earlier output and drops stale assets", { timeout: 120_000 }, async t => {
     let { snapshotPath, outputDirectory } = await workspace(t);
-    await mkdir(path.join(outputDirectory, "assets"), { recursive: true });
-    await writeFile(path.join(outputDirectory, "assets", "stale.js"), "");
-    await writeFile(path.join(outputDirectory, "index.html"), "earlier build");
+    await publishSite(
+        outputDirectory,
+        new Map([
+            ["index.html", "earlier build"],
+            ["assets/stale.js", ""],
+        ]),
+    );
 
     await buildSite({ snapshotPath, outputDirectory, basePath: "/compat/" });
 
@@ -159,8 +164,7 @@ it("refuses a snapshot with private fields and keeps the existing output", async
     let leaked = snapshot();
     Object.assign(leaked.runs[0]!.behavior[0]!.bento, { stderr: "/Users/someone/secret" });
     await writeFile(snapshotPath, JSON.stringify(leaked));
-    await mkdir(outputDirectory);
-    await writeFile(path.join(outputDirectory, "index.html"), "earlier build");
+    await publishSite(outputDirectory, new Map([["index.html", "earlier build"]]));
 
     await assert.rejects(buildSite({ snapshotPath, outputDirectory, basePath: "/compat/" }), {
         message: /public snapshot/,
@@ -194,6 +198,25 @@ it("refuses output directories whose replacement would destroy other files", asy
         );
     }
     assert.equal(await readFile(path.join(notes, "plan.md"), "utf8"), "keep");
+});
+
+it("preserves unrelated files nested under an assets directory", async t => {
+    let { snapshotPath, outputDirectory } = await workspace(t);
+    await mkdir(path.join(outputDirectory, "assets"), { recursive: true });
+    await writeFile(path.join(outputDirectory, "index.html"), "unrelated site");
+    let privateFile = path.join(outputDirectory, "assets/private.txt");
+    await writeFile(privateFile, "keep");
+    await assert.rejects(buildSite({ snapshotPath, outputDirectory, basePath: "/compat/" }));
+    assert.equal(await readFile(privateFile, "utf8"), "keep");
+});
+
+it("refuses foreign files added inside an earlier generated site", async t => {
+    let { snapshotPath, outputDirectory } = await workspace(t);
+    await buildSite({ snapshotPath, outputDirectory, basePath: "/compat/" });
+    let privateFile = path.join(outputDirectory, "assets/private.txt");
+    await writeFile(privateFile, "keep");
+    await assert.rejects(buildSite({ snapshotPath, outputDirectory, basePath: "/compat/" }));
+    assert.equal(await readFile(privateFile, "utf8"), "keep");
 });
 
 it("rejects base paths that cannot address the site on a static host", async t => {
