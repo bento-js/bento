@@ -26,8 +26,8 @@ Beyond Workbench's task interface (`setup`, `check`, `fmt`, `status`, `validate`
 - `mise run release` runs `knope release` under Varlock with only `GITHUB_TOKEN` loaded: it tags `v<version>` and publishes the GitHub release with both archives from `artifacts/`. Only `release.yml` runs it.
 - `mise run lint`, `mise run typecheck`, and `mise run test` cover the TypeScript: Oxlint, tsrs (and tsc for the Prompt API example), `node --test` for `tools/`, and Vitest for `bench/`. `mise run check` runs all three.
 - `mise run deps:policy` checks that no crate depends on the SWC stack; `mise run check` runs it.
-- `mise run compat:setup`, `compat:dev`, `compat:prepare`, `compat:collect`, and `compat:check` run the dashboard's tasks in `apps/node-compat/`. `mise run setup` runs `compat:setup` and `mise run check` runs `compat:check`.
-- `mise run docs:build` builds the record site into `docs/public/`; `mise run docs:dev` serves it.
+- `mise run compat:setup`, `compat:dev`, `compat:prepare`, `compat:collect`, and `compat:check` run the dashboard's tasks in `apps/node-compat/`. `mise run setup` runs `compat:setup` and `mise run check` runs `compat:check`. `mise run compat:snapshot` exports the public snapshot from the local database into `apps/node-compat/publication/snapshot.json`, and `mise run compat:site` builds the static dashboard from it.
+- `mise run docs:build` builds the record site into `docs/public/`, indexes it, and builds the static dashboard into `docs/public/compat/`; `mise run docs:dev` serves the record site alone.
 
 ## Platform rules
 
@@ -47,5 +47,5 @@ Beads holds the work graph. Bento's user-visible defects that outlive a pull req
 
 ## Previews
 
-- **The record and the guides:** `.github/workflows/preview.yml` publishes the site for each pull request under `pr-preview/pr-<number>/` on `gh-pages` and comments the link.
+- **The record, the guides, and the public dashboard:** `.github/workflows/preview.yml` publishes the site, with the dashboard under `compat/`, for each pull request under `pr-preview/pr-<number>/` on `gh-pages` and comments the link. `docs.yml` publishes `main` to the root of `gh-pages`, and `pages.yml` deploys that branch to GitHub Pages after either succeeds.
 - **The runtime:** the macOS CI jobs upload installable `bento` archives (`bento-macos27-arm64-prompt` and `bento-macos26-arm64-backend-free`). Installing and running one is the real act for a CLI change.
