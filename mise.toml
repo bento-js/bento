@@ -17,7 +17,11 @@ hk = "2.8.1"
 gh = "2.103.2"
 actionlint = "1.7.12"
 dprint = "0.64.3"
-node = "26.12.1" # 26 or newer: tools/*.ts runs on native type stripping
+# The first Node is `node`: 26 or newer, because every tools/*.ts runs on native type
+# stripping. Both are the exact releases Bento's permission model is measured against
+# (proposal 0003): bento_cli's Node parity tests find each on PATH by its version, the
+# alpha for `--allow-env`.
+node = ["26.13.1", "27.0.0-alpha.0.2.0"]
 pnpm = "12.15.0" # matches `packageManager` in package.json; keep the two in step
 worktrunk = "0.81.0" # provides `wt`
 # Beads is not in the mise registry; the GitHub release backend installs the same
@@ -74,7 +78,13 @@ alias = "c"
 # builds only on macOS with Apple silicon and the full suite takes minutes, so CI runs
 # it in its own macOS jobs.
 depends = ["test"]
-run = ["hk check --all", "mise run validate", "mise run deps:policy", "mise run docs:build"]
+run = [
+    "hk check --all",
+    "mise run compat:check",
+    "mise run validate",
+    "mise run deps:policy",
+    "mise run docs:build",
+]
 
 [tasks.fmt]
 alias = "f"
@@ -133,7 +143,7 @@ run = ["tsrs", "tsrs -p tools/tsconfig.json", "tsc --project examples/prompt-api
 
 [tasks."deps:install"]
 description = "Install npm dependencies with the pinned pnpm"
-run = "pnpm install --frozen-lockfile"
+run = ["pnpm install --frozen-lockfile", "mise run compat:setup"]
 
 # ── Bento ────────────────────────────────────────────────────────────────────
 
@@ -161,7 +171,7 @@ run = "cargo build -p bento_cli"
 
 [tasks.dev]
 alias = "d"
-description = "Run the CLI from source: `mise run dev -- run --allow-read=. main.ts`"
+description = "Run the CLI from source: `mise run dev -- run main.ts`"
 run = "cargo run -p bento_cli --"
 
 # ── The record site ──────────────────────────────────────────────────────────
@@ -173,6 +183,33 @@ run = ["hugo build --source docs --cleanDestinationDir", "pagefind --site docs/p
 [tasks."docs:dev"]
 description = "Serve the site with live reload; search needs `mise run docs:build`"
 run = "hugo server --source docs"
+
+# ── The Node compatibility dashboard ─────────────────────────────────────────
+
+[tasks."compat:setup"]
+description = "Install the Node compatibility dashboard"
+dir = "apps/node-compat"
+run = "mise run setup"
+
+[tasks."compat:dev"]
+description = "Open the local Node compatibility dashboard on port 4318"
+dir = "apps/node-compat"
+run = "mise run dev"
+
+[tasks."compat:prepare"]
+description = "Prepare the pinned upstream Node test corpus"
+dir = "apps/node-compat"
+run = "mise run prepare"
+
+[tasks."compat:collect"]
+description = "Collect Node/Bento behavioral results and API inventory"
+dir = "apps/node-compat"
+run = "mise run collect --"
+
+[tasks."compat:check"]
+description = "Check the compatibility dashboard and collectors"
+dir = "apps/node-compat"
+run = "mise run check"
 
 # ── Releases ─────────────────────────────────────────────────────────────────
 

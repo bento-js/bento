@@ -20,6 +20,7 @@
         "docs/public/**",
         "docs/resources/**",
         "fixtures/**",
+        "apps/node-compat/**",
         "bench/results/**",
         "bench/src/samples/**",
         "Cargo.lock",

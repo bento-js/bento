@@ -15,6 +15,7 @@
         // harness wrote it.
         "bench/results/**",
         "fixtures/**",
+        "apps/node-compat/**",
         "docs/public/**",
         "target/**"
     ],

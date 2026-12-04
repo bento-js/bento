@@ -2,6 +2,7 @@
     "name": "bento",
     "version": "0.0.0",
     "private": true,
+    "license": "MIT",
     "type": "module",
     "devDependencies": {
         "@types/node": "^26.6.4",
