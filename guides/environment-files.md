@@ -1,7 +1,6 @@
 ---
 id: guide.environment-files
 title: Environment Files
-describes: [proposal.0001, proposal.0002, proposal.0003, proposal.0004]
 ---
 
 # Environment Files
@@ -9,6 +8,8 @@ describes: [proposal.0001, proposal.0002, proposal.0003, proposal.0004]
 ## What it does
 
 Before `bento run` starts a script, it loads the project's `.env` files into that launch's environment, beneath the variables `bento` was started with. Bento reads the files your project already has; nothing needs converting to a Bento-specific format.
+
+[`bento_workspace`](../crates/bento_workspace/src/lib.rs) finds the project and reads its `.env` files. [Proposal 0001](../proposals/0001-embeddable-typescript-runtime.md), [proposal 0002](../proposals/0002-web-prompt-api.md), [proposal 0003](../proposals/0003-node-permission-model.md), and [proposal 0004](../proposals/0004-remove-task-runner.md) record how this behavior was introduced and changed.
 
 The project is the nearest directory, from the script's own directory upward, that holds a `package.json`. Bento reads `.env`, `.env.<mode>`, and `.env.local` from that directory, so running a script from another directory still loads its own project's files. If no `package.json` is found, Bento reports an error.
 

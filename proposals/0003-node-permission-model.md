@@ -20,12 +20,12 @@ Bento denies guest code everything until the launch grants it. To run their own 
 
 A spike on 2026-11-25 ran freshly scaffolded projects on the latest releases under `main`'s CI build (`9c64f6f`) with every flag Bento has. Node 26.13.1 passed every run.
 
-| Run | Under Bento |
-| --- | --- |
-| Vite 8.3.8 build and dev server (React and Tailwind) | CSS fails: Vite's PostCSS configuration lookup calls `os.homedir()`, which Bento denies. |
-| Astro 7.4.13 build and dev server | Fails at startup on `os.homedir()`. |
-| `react-router-serve` 8.5.3 | Fails on `os.networkInterfaces()` unless `HOST` is set. |
-| `react-router dev` 8.5.3, Remix 3.3.0 HMR, Vitest 5.1.2's default pool | Fail: each starts a subprocess, and Bento refuses every guest subprocess. |
+| Run                                                                    | Under Bento                                                                              |
+| ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Vite 8.3.8 build and dev server (React and Tailwind)                   | CSS fails: Vite's PostCSS configuration lookup calls `os.homedir()`, which Bento denies. |
+| Astro 7.4.13 build and dev server                                      | Fails at startup on `os.homedir()`.                                                      |
+| `react-router-serve` 8.5.3                                             | Fails on `os.networkInterfaces()` unless `HOST` is set.                                  |
+| `react-router dev` 8.5.3, Remix 3.3.0 HMR, Vitest 5.1.2's default pool | Fail: each starts a subprocess, and Bento refuses every guest subprocess.                |
 
 The denial messages tell the user to pass `--allow-sys`, a flag Bento does not have; the wording comes from the Deno crates underneath. With the system-information calls stubbed out, the Vite build and dev server, the Astro build and dev server, and `react-router-serve` all ran.
 
@@ -41,10 +41,10 @@ There is no workaround for system information or subprocesses; for everything el
 - Under `--permission`, Node 26.13.1 restricts file system access through `node:fs`, network access, child processes, worker threads, the inspector, WASI, native addons, FFI, and OpenSSL STORE loaders, and refuses to mount a virtual file system. The flags that lift each restriction are `--allow-fs-read`, `--allow-fs-write`, `--allow-net`, `--allow-child-process`, `--allow-worker`, `--allow-inspector`, `--allow-wasi`, `--allow-addons`, `--allow-ffi`, `--allow-openssl-store`, and `--allow-fs-vfs`. ([Node 26 command-line options](https://github.com/nodejs/node/blob/v26.13.1/doc/api/cli.md))
 - The file system flags take `*`, an absolute path, or a path relative to the working directory, and are repeated for several paths. A `*` matches every path beginning with the text before it; characters after it are ignored, so `/home/test*` covers `/home/test/file1` and `/home/test2`. An existing directory covers everything beneath it, while a path that does not exist covers only itself. Commas no longer separate paths: a value containing one is a single path, and Node prints a warning saying comma-separated lists are no longer valid. The entrypoint and `--require` preloads are readable without a flag. Every other module, including installed packages, needs read permission; in a local check, requiring a package without it was denied while reading the package's `package.json`.
 - Observed with Node 26.13.1:
-    - `--allow-*` without `--permission` fails before running anything with `TypeError [ERR_MISSING_OPTION]: --permission is required` and status 1.
-    - `--allow-fs-read` without a value fails with "requires an argument".
-    - `--allow-net=example.com` and `--allow-net=false` both allow every network operation, because the value is ignored.
-    - Under `--permission`, `process.env`, `os.homedir()`, and `os.networkInterfaces()` keep working: Node 26 restricts neither the environment nor system information.
+  - `--allow-*` without `--permission` fails before running anything with `TypeError [ERR_MISSING_OPTION]: --permission is required` and status 1.
+  - `--allow-fs-read` without a value fails with "requires an argument".
+  - `--allow-net=example.com` and `--allow-net=false` both allow every network operation, because the value is ignored.
+  - Under `--permission`, `process.env`, `os.homedir()`, and `os.networkInterfaces()` keep working: Node 26 restricts neither the environment nor system information.
 - A denied operation throws an error with `code: 'ERR_ACCESS_DENIED'`, a `permission` property such as `FileSystemRead`, `FileSystemWrite`, `Net`, `ChildProcess`, or `WorkerThreads`, and, for file system operations, a `resource` property naming the path. The message names the flag: `Access to this API has been restricted. Use --allow-fs-read to manage permissions.` A denied native addon throws `ERR_DLOPEN_DISABLED` with `Cannot load native addon because loading addons is disabled.` A denied `fetch` rejects with an error whose `cause` has code `ERR_ACCESS_DENIED`.
 - `process.permission` exists only when the permission model is on. `has(scope[, reference])` answers for the scopes `fs`, `fs.read`, `fs.write`, `child`, `openssl.store`, `worker`, `net`, `inspector`, `wasi`, `addon`, and `ffi`; unknown scopes answer `false`. `drop(scope[, reference])`, added in v26.3.0, irreversibly removes a whole scope, or one exactly granted resource; in a local check, dropping a resource that was never granted changed nothing. ([Node 26 `process.permission`](https://github.com/nodejs/node/blob/v26.13.1/doc/api/process.md))
 - A child Node process started with `fork()` or `spawn()` receives the parent's permission flags, through its arguments or `NODE_OPTIONS`. Node warns that `--allow-child-process`, `--allow-worker`, and `--allow-addons` "could invalidate the permission model". A worker receives the parent's flags unless the code that creates it passes `execArgv`, which replaces them; Node documents that as intended.
@@ -148,9 +148,9 @@ bento run [--permission] [--allow-fs-read=PATH]... [--allow-fs-write=PATH]... [-
 ```
 
 - `--allow-fs-read` and `--allow-fs-write` require a value, given as `--flag=VALUE` or `--flag VALUE`; without one, the launch fails with `--allow-fs-read requires an argument`. Each may be repeated.
-    - `*` allows every path.
-    - Any other value is a path, absolute or relative to the directory `bento` runs in. A value containing `*` covers every path that begins with the text before the first `*`; the text after that `*` covers nothing, though `drop()` compares it, as Node does. Without `*`, an existing directory covers itself and everything beneath it, and anything else (a file, or a path that does not exist yet) covers exactly that path. A directory the guest will create needs a trailing `*`, as in `--allow-fs-write=./build/*`.
-    - A comma is part of the path. When the flag has exactly one value and it contains a comma, Bento prints Node's warning to standard error, naming the flag: `The --allow-fs-read CLI flag has changed. Passing a comma-separated list of paths is no longer valid. Documentation can be found at https://nodejs.org/api/permissions.html#file-system-permissions`, and continues. As in Node, the script `bento run` executes counts as one more `--allow-fs-read` value, so a script launch never prints the warning for reading.
+  - `*` allows every path.
+  - Any other value is a path, absolute or relative to the directory `bento` runs in. A value containing `*` covers every path that begins with the text before the first `*`; the text after that `*` covers nothing, though `drop()` compares it, as Node does. Without `*`, an existing directory covers itself and everything beneath it, and anything else (a file, or a path that does not exist yet) covers exactly that path. A directory the guest will create needs a trailing `*`, as in `--allow-fs-write=./build/*`.
+  - A comma is part of the path. When the flag has exactly one value and it contains a comma, Bento prints Node's warning to standard error, naming the flag: `The --allow-fs-read CLI flag has changed. Passing a comma-separated list of paths is no longer valid. Documentation can be found at https://nodejs.org/api/permissions.html#file-system-permissions`, and continues. As in Node, the script `bento run` executes counts as one more `--allow-fs-read` value, so a script launch never prints the warning for reading.
 - `--allow-env` takes `*`, a variable name, or a name prefix followed by `*`, such as `APP_*`. Values may be repeated or comma-separated, and an empty item between commas, as in `--allow-env=PORT,,HOST`, is skipped, as in Node. `--allow-env` without a value fails with `--allow-env requires an argument`, and an item of any other form, such as `A*B` or `A=B`, fails with `--allow-env must be '*', a variable name, or a variable name prefix followed by '*'`.
 - The other flags are boolean and take no value. Giving one a value, as in `--allow-net=127.0.0.1:3000`, is an error that names the flag.
 - Any `--allow-*` flag without `--permission` fails the launch before anything runs, with `--permission is required`.
@@ -169,8 +169,8 @@ bento run [--permission] [--allow-fs-read=PATH]... [--allow-fs-write=PATH]... [-
 
 - An unrestricted instance sees the whole prepared environment: inherited variables, the project's environment files, and the watch-mode `NODE_ENV` default, with the precedence [Environment Files](../guides/environment-files.md) describes.
 - When a restricted instance starts, Bento removes every variable that `--allow-env` does not match, except:
-    - the variables in Node's always-kept list at v27.0.0-alpha.0.2.0 (`src/permission/env_permission.cc`); and
-    - the values Bento itself prepared for the launch: those read from the project's environment files, and the watch-mode `NODE_ENV` default. These are Bento's counterpart of Node's `--env-file` values. When a variable comes from both an environment file and the inherited environment and `--allow-env` does not match it, the inherited value is removed and the file's value is kept.
+  - the variables in Node's always-kept list at v27.0.0-alpha.0.2.0 (`src/permission/env_permission.cc`); and
+  - the values Bento itself prepared for the launch: those read from the project's environment files, and the watch-mode `NODE_ENV` default. These are Bento's counterpart of Node's `--env-file` values. When a variable comes from both an environment file and the inherited environment and `--allow-env` does not match it, the inherited value is removed and the file's value is kept.
 - An inherited `NODE_ENV` is not kept unless `--allow-env` matches it, as in Node.
 - Reading a removed variable returns `undefined`. The first read of each removed variable emits a process warning with Node's text: `The permission model removed the environment variable "NAME" at startup. Use --allow-env to manage permissions.`
 - Guest code may set, change, and delete any variable at runtime. These changes affect only the instance's environment, never the embedding process's.
@@ -243,9 +243,9 @@ These are the only intended differences from Node 26.13.1, and from Node v27.0.0
 - A `Permissions` value is either unrestricted, optionally with denials, or restricted, with allowances. Nothing about the CLI is implicit in the library: a restricted embedding gets no implied entrypoint read, and the environment rules apply to the `RuntimeConfig.env` map the host supplies.
 - A host may keep variables it prepared itself, as the CLI keeps the values from environment files, by naming them in `RuntimeConfig.kept_env`: a restricted instance keeps them even when its allowances do not cover them. An explicit denial still removes such a variable.
 - Restricted allowances and unrestricted denials are exactly as specific as Node's flags, no more and no less:
-    - Reading and writing files: all, or a set of canonical paths and wildcard patterns, matched with the CLI's semantics.
-    - Environment variables: all, or a set of names and prefix patterns.
-    - Network, child processes, workers, native addons, WASI, FFI, the inspector, OpenSSL STORE loaders, mounting a virtual file system, and the local language model: each allowed or denied as a whole. The library cannot limit the network to particular endpoints or native addons to particular paths, just as the CLI cannot.
+  - Reading and writing files: all, or a set of canonical paths and wildcard patterns, matched with the CLI's semantics.
+  - Environment variables: all, or a set of names and prefix patterns.
+  - Network, child processes, workers, native addons, WASI, FFI, the inspector, OpenSSL STORE loaders, mounting a virtual file system, and the local language model: each allowed or denied as a whole. The library cannot limit the network to particular endpoints or native addons to particular paths, just as the CLI cannot.
 - A denial takes away exactly what the matching allowance would give. Reading a denied path throws Node's `ERR_ACCESS_DENIED` with permission `FileSystemRead`, as in a restricted instance, while other paths stay readable. Denied environment variables are removed at startup unless they are always kept, and denying the whole environment removes every variable except the always-kept ones.
 - In an unrestricted instance, each permission that is not denied is held as if allowed with `*`. `has()` without a reference answers `false` for a kind with any denial. As in Node for a `*` allowance, `drop()` with a reference changes nothing, and `drop()` without one removes the whole kind.
 - `bento_host::canonical_path` and `package_lookup_paths` keep their roles for building canonical path allowances.
@@ -261,14 +261,14 @@ This change breaks existing commands and Rust callers. Nothing stored needs migr
 - A command without flags now runs unrestricted. Anyone who relied on a bare `bento run` to contain code must add `--permission`. The guides say this first.
 - Commands using the old flags fail until rewritten:
 
-| Before | After |
-| --- | --- |
-| `--allow-read` / `--allow-read=a,b` | `--permission --allow-fs-read=*` / `--permission --allow-fs-read=a --allow-fs-read=b` |
-| `--allow-write=data` | `--permission --allow-fs-write=data` (add `/*` when `data` does not exist yet) |
-| `--allow-net` / `--allow-net=host:port` | `--permission --allow-net` (every host) |
-| `--allow-env=A,B` | `--permission --allow-env=A,B` |
-| `--allow-addons` / `--allow-addons=path` | `--permission --allow-addons` (every path) |
-| `--allow-language-model` / `=false` | `--permission --allow-language-model` / `--permission` without it |
+| Before                                   | After                                                                                 |
+| ---------------------------------------- | ------------------------------------------------------------------------------------- |
+| `--allow-read` / `--allow-read=a,b`      | `--permission --allow-fs-read=*` / `--permission --allow-fs-read=a --allow-fs-read=b` |
+| `--allow-write=data`                     | `--permission --allow-fs-write=data` (add `/*` when `data` does not exist yet)        |
+| `--allow-net` / `--allow-net=host:port`  | `--permission --allow-net` (every host)                                               |
+| `--allow-env=A,B`                        | `--permission --allow-env=A,B`                                                        |
+| `--allow-addons` / `--allow-addons=path` | `--permission --allow-addons` (every path)                                            |
+| `--allow-language-model` / `=false`      | `--permission --allow-language-model` / `--permission` without it                     |
 
 - In a restricted instance, ungranted environment variables are removed rather than hidden, guest writes to any variable succeed, and values from the project's environment files are visible.
 - A nested launch that passes `--permission` no longer inherits the permissions its flags leave out.

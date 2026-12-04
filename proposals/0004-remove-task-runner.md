@@ -105,23 +105,23 @@ run = "bento run --watch server.ts"
 ### CLI command line and target resolution
 
 - `bento run` accepts a `<script-path>` (value name `SCRIPT` in `--help`) followed by optional script arguments:
-    - `Cli` about text changes from "Run TypeScript applications and project tasks." to "Run TypeScript and JavaScript applications."
-    - `Command::Run` help text changes to "Run a JavaScript or TypeScript source file".
-    - `RunArguments` positional help text names the script path and its trailing arguments without mentioning tasks or `--` task separators.
+  - `Cli` about text changes from "Run TypeScript applications and project tasks." to "Run TypeScript and JavaScript applications."
+  - `Command::Run` help text changes to "Run a JavaScript or TypeScript source file".
+  - `RunArguments` positional help text names the script path and its trailing arguments without mentioning tasks or `--` task separators.
 - Every word after `<script-path>` is passed verbatim to the guest script in `process.argv.slice(2)`, including a leading `--` when given.
 - `<script-path>` is resolved relative to the invocation directory (`env::current_dir()`), never looked up in `package.json` `tasks` or `scripts`, and never executed as a shell command:
-    - `Launch::prepare` resolves the inherited permission ceiling and validates CLI permission flags before touching `<script-path>` or reading `package.json`, so malformed or wider-than-ceiling flags fail closed with status `1` before any filesystem target lookup or guest execution.
-    - Once permission flags are valid, `Project::for_script(&invocation_directory.join(script))` locates the script and its enclosing `package.json`. If `<script-path>` does not exist or is not a regular file (after following symlinks), `bento run` exits with status `1` and reports `error: no script file at <path>` before loading `.env` files or starting V8.
+  - `Launch::prepare` resolves the inherited permission ceiling and validates CLI permission flags before touching `<script-path>` or reading `package.json`, so malformed or wider-than-ceiling flags fail closed with status `1` before any filesystem target lookup or guest execution.
+  - Once permission flags are valid, `Project::for_script(&invocation_directory.join(script))` locates the script and its enclosing `package.json`. If `<script-path>` does not exist or is not a regular file (after following symlinks), `bento run` exits with status `1` and reports `error: no script file at <path>` before loading `.env` files or starting V8.
 - `bento run --watch <script-path>` watches and restarts the script as it does today. `CliError::WatchedTask` and `CliError::TaskArgumentsWithoutSeparator` are removed because every target is a script.
 
 ### Workspace crate (`bento_workspace`)
 
 - Delete `crates/bento_task` from the filesystem, workspace `Cargo.toml` dependencies, `crates/bento_cli/Cargo.toml`, and `.agents/commit-scopes` (removing the `tasks` commit scope).
 - In `bento_workspace`:
-    - Remove `target.rs` (`Target`, `Selection`, `TargetError`, `select_target`).
-    - Remove `tasks` from `Manifest` and `InvalidTasks` from `ManifestProblem`. `Manifest::read` ignores any `tasks` field in `package.json`, regardless of its JSON type, just as it ignores `scripts` and other fields Bento does not act on.
-    - Remove `provenance.rs`, `FILE_KEYS_ENV`, `InvalidFileKeys`, `EnvironmentError::FileKeys`, and `LaunchEnvironment::file_keys_value`. `LaunchEnvironment::load` treats every variable in `inherited` as an inherited process variable that overrides `.env`, `.env.<mode>`, and `.env.local`. `BENTO_ENV_FILE_KEYS` in the process environment has no special meaning and is neither parsed nor stripped by `bento_workspace`.
-    - Retain `LaunchEnvironment::file_keys()` so callers (including `proposal.0003`'s restricted-environment filter) can inspect which keys in `vars()` came from `.env` files rather than inherited process variables.
+  - Remove `target.rs` (`Target`, `Selection`, `TargetError`, `select_target`).
+  - Remove `tasks` from `Manifest` and `InvalidTasks` from `ManifestProblem`. `Manifest::read` ignores any `tasks` field in `package.json`, regardless of its JSON type, just as it ignores `scripts` and other fields Bento does not act on.
+  - Remove `provenance.rs`, `FILE_KEYS_ENV`, `InvalidFileKeys`, `EnvironmentError::FileKeys`, and `LaunchEnvironment::file_keys_value`. `LaunchEnvironment::load` treats every variable in `inherited` as an inherited process variable that overrides `.env`, `.env.<mode>`, and `.env.local`. `BENTO_ENV_FILE_KEYS` in the process environment has no special meaning and is neither parsed nor stripped by `bento_workspace`.
+  - Retain `LaunchEnvironment::file_keys()` so callers (including `proposal.0003`'s restricted-environment filter) can inspect which keys in `vars()` came from `.env` files rather than inherited process variables.
 
 ### Permission ceiling preservation
 
@@ -133,15 +133,15 @@ run = "bento run --watch server.ts"
 
 - Remove the top-level `"tasks"` object from `fixtures/remix-guest-book/package.json`. Keep `"scripts"`, `"dependencies"`, `"devDependencies"`, `"imports"`, `"devEngines"`, `"engines"`, `pnpm-lock.yaml`, and `pnpm-workspace.yaml` unchanged.
 - Add `fixtures/remix-guest-book/mise.toml` as that fixture's chosen task runner configuration (matching Bento's own repository tooling, without giving Mise any special status inside Bento):
-    - Add `{{config_root}}/node_modules/.bin` to `PATH` via `[env]` `_.path = ["{{config_root}}/node_modules/.bin"]`.
-    - Define the tasks previously under `package.json` `tasks`:
-        - `db:migrate` (`remix db migrate`), `db:reset` (`remix db reset --force`), `db:rollback` (`remix db rollback`), `db:status` (`remix db status`).
-        - `dev` (`depends = ["db:migrate"]`, `run = "bento run --watch server.ts"`).
-        - `start` (`run = "bento run server.ts"`).
-        - `test` (`run = "NODE_ENV=test remix test"`).
-        - `fmt` (`run = "oxfmt"`), `lint` (`run = "oxlint --fix"`), `typecheck` (`run = "tsc"`).
-        - `check` (`run = ["oxfmt --check", "oxlint", "tsc"]`).
-        - `check:fix` (`run = ["oxfmt", "oxlint --fix", "tsc"]`, run sequentially rather than via parallel `depends` because `oxfmt` and `oxlint --fix` rewrite the same source files).
+  - Add `{{config_root}}/node_modules/.bin` to `PATH` via `[env]` `_.path = ["{{config_root}}/node_modules/.bin"]`.
+  - Define the tasks previously under `package.json` `tasks`:
+    - `db:migrate` (`remix db migrate`), `db:reset` (`remix db reset --force`), `db:rollback` (`remix db rollback`), `db:status` (`remix db status`).
+    - `dev` (`depends = ["db:migrate"]`, `run = "bento run --watch server.ts"`).
+    - `start` (`run = "bento run server.ts"`).
+    - `test` (`run = "NODE_ENV=test remix test"`).
+    - `fmt` (`run = "oxfmt"`), `lint` (`run = "oxlint --fix"`), `typecheck` (`run = "tsc"`).
+    - `check` (`run = ["oxfmt --check", "oxlint", "tsc"]`).
+    - `check:fix` (`run = ["oxfmt", "oxlint --fix", "tsc"]`, run sequentially rather than via parallel `depends` because `oxfmt` and `oxlint --fix` rewrite the same source files).
 - Update `fixtures/remix-guest-book/ATTRIBUTION.md` to record that `package.json` dropped the Bento-specific `tasks` block and `mise.toml` was added for task coordination, while keeping the imported `remix@3.0.0` dependency graph and lockfile byte-for-byte identical.
 - Update `fixtures/remix-guest-book/README.md` to show `bento run --watch server.ts`, `bento run server.ts`, and `mise run <task>` instead of `bento run <task>`.
 - Update `crates/bento_cli/tests/fixture.rs` so Bento's CLI integration tests exercise `bento run server.ts`, `bento run --watch server.ts`, `.env` / `.env.development` loading on `bento run`, and `bento install --frozen-lockfile` directly, plus a check that `mise run check` and `mise run db:migrate` succeed in the installed fixture copy.

@@ -1,7 +1,6 @@
 ---
 id: guide.embedding-bento
 title: Embedding Bento
-describes: [proposal.0001, proposal.0002, proposal.0003]
 ---
 
 # Embedding Bento
@@ -9,6 +8,8 @@ describes: [proposal.0001, proposal.0002, proposal.0003]
 ## Construct an instance
 
 Bento executes installed JavaScript and TypeScript applications inside the Rust host process. Each instance owns a V8 isolate, execution thread, permissions, environment, host-module registrations, and runtime resources. The shared V8 platform is initialized once; the runtime itself never spawns Node, Deno, Bun, or a Bento CLI subprocess to execute the application.
+
+[`bento_runtime`](../crates/bento_runtime/src/lib.rs) declares the embedding API, including `RuntimeConfig`, and [`bento_host`](../crates/bento_host/src/permissions.rs) declares `Permissions`. [Proposal 0001](../proposals/0001-embeddable-typescript-runtime.md), [proposal 0002](../proposals/0002-web-prompt-api.md), and [proposal 0003](../proposals/0003-node-permission-model.md) record how this API was introduced.
 
 Construct `RuntimeConfig` before calling `start`. `project_root` identifies the application's package and compiler configuration; `cwd` supplies guest `process.cwd()`. `argv` supplies arguments after the entry path. Prepare dependencies before launching; execution never downloads missing packages. The permissions are a required choice: `bento run` without permission flags is unrestricted, as `node` is, and running untrusted code with it requires `--permission`, while a library host states restricted or unrestricted for every instance, as [Permissions and environment](#permissions-and-environment) describes.
 
@@ -59,25 +60,25 @@ The runtime loads the project compiler settings once before execution and transf
 
 A library host chooses for every instance: `RuntimeConfig.permissions` holds a `bento_host::Permissions` value, `Permissions` implements no `Default`, and no constructor chooses a mode on the host's behalf.
 
-| Constructor | Holds | CLI counterpart |
-| --- | --- | --- |
-| `Permissions::unrestricted()` | Every permission | `bento run` without flags |
-| `Permissions::unrestricted_denying(denied)` | Every permission except what `denied` takes away | None |
-| `Permissions::restricted(allowed)` | Only what `allowed` gives | `bento run --permission` with `--allow-*` flags |
+| Constructor                                 | Holds                                            | CLI counterpart                                 |
+| ------------------------------------------- | ------------------------------------------------ | ----------------------------------------------- |
+| `Permissions::unrestricted()`               | Every permission                                 | `bento run` without flags                       |
+| `Permissions::unrestricted_denying(denied)` | Every permission except what `denied` takes away | None                                            |
+| `Permissions::restricted(allowed)`          | Only what `allowed` gives                        | `bento run --permission` with `--allow-*` flags |
 
 `denied` and `allowed` are both a `PermissionSet`, with one field per permission. Each field is exactly as specific as Node's flag for it:
 
-| Field | Type | CLI flag |
-| --- | --- | --- |
-| `fs_read` | `Scope<PathPattern>` | `--allow-fs-read` |
-| `fs_write` | `Scope<PathPattern>` | `--allow-fs-write` |
-| `env` | `Scope<EnvPattern>` | `--allow-env` |
-| `net` | `bool` | `--allow-net` |
-| `child_process` | `bool` | `--allow-child-process` |
-| `worker` | `bool` | `--allow-worker` |
-| `addons` | `bool` | `--allow-addons` |
-| `wasi`, `ffi`, `inspector`, `openssl_store`, `fs_vfs` | `bool` | `--allow-wasi`, `--allow-ffi`, `--allow-inspector`, `--allow-openssl-store`, `--allow-fs-vfs` |
-| `language_model` | `bool` | `--allow-language-model` |
+| Field                                                 | Type                 | CLI flag                                                                                      |
+| ----------------------------------------------------- | -------------------- | --------------------------------------------------------------------------------------------- |
+| `fs_read`                                             | `Scope<PathPattern>` | `--allow-fs-read`                                                                             |
+| `fs_write`                                            | `Scope<PathPattern>` | `--allow-fs-write`                                                                            |
+| `env`                                                 | `Scope<EnvPattern>`  | `--allow-env`                                                                                 |
+| `net`                                                 | `bool`               | `--allow-net`                                                                                 |
+| `child_process`                                       | `bool`               | `--allow-child-process`                                                                       |
+| `worker`                                              | `bool`               | `--allow-worker`                                                                              |
+| `addons`                                              | `bool`               | `--allow-addons`                                                                              |
+| `wasi`, `ffi`, `inspector`, `openssl_store`, `fs_vfs` | `bool`               | `--allow-wasi`, `--allow-ffi`, `--allow-inspector`, `--allow-openssl-store`, `--allow-fs-vfs` |
+| `language_model`                                      | `bool`               | `--allow-language-model`                                                                      |
 
 `PermissionSet::default()` holds nothing, and `PermissionSet::everything()` holds all of every permission. A `Scope` is `Scope::None`, `Scope::All` (Node's `*`), or `Scope::only([...])` for particular patterns. Everything other than files and the environment is allowed or denied as a whole: the library cannot limit the network to particular endpoints or native addons to particular paths, just as the CLI cannot.
 

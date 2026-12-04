@@ -1,7 +1,6 @@
 ---
 id: guide.node-compatibility
 title: Node Compatibility
-describes: [proposal.0001, proposal.0003, proposal.0004]
 ---
 
 # Node Compatibility
@@ -9,6 +8,8 @@ describes: [proposal.0001, proposal.0003, proposal.0004]
 ## What it does
 
 Bento executes installed JavaScript applications in-process using V8 and Deno-derived Node and Web compatibility. The milestone targets the locked Remix 3 guest-book dependency graph, not every Node 26 API or arbitrary npm package.
+
+[`bento_runtime`](../crates/bento_runtime/src/lib.rs) implements the Node and Web surface, and [`permissions.rs`](../crates/bento_runtime/src/permissions.rs) with the scripts in [`permission/`](../crates/bento_runtime/src/permission) applies Node's permission model to it. [Proposal 0001](../proposals/0001-embeddable-typescript-runtime.md), [proposal 0003](../proposals/0003-node-permission-model.md), and [proposal 0004](../proposals/0004-remove-task-runner.md) record how this behavior was introduced and changed.
 
 The exercised Node surface includes `node:path`, `node:fs`, `node:fs/promises`, `node:sqlite`, and streaming `node:http` servers. SQLite supports migrations, parameterized statements, persistent databases, and explicit connection cleanup. Servers support `close()` and `closeAllConnections()`.
 
@@ -88,15 +89,15 @@ As in Node, a drop affects only the thread that makes it, the main thread or one
 
 In a restricted instance, a denied operation throws what Node 26.13.1 throws for the same operation: the same error code, `permission`, `resource` when Node includes one, and message.
 
-| Denied operation | Error |
-| --- | --- |
-| Reading a file | `ERR_ACCESS_DENIED`, `permission: 'FileSystemRead'`, `resource` the path as the call named it |
-| Writing a file | `ERR_ACCESS_DENIED`, `permission: 'FileSystemWrite'`, `resource` the path as the call named it |
-| Connecting or listening | `ERR_ACCESS_DENIED`, `permission: 'Net'` |
-| Starting a child process | `ERR_ACCESS_DENIED`, `permission: 'ChildProcess'`, `resource` the command |
-| Starting a worker | `ERR_ACCESS_DENIED`, `permission: 'WorkerThreads'` |
+| Denied operation                            | Error                                                                                                                                                                                                                      |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Reading a file                              | `ERR_ACCESS_DENIED`, `permission: 'FileSystemRead'`, `resource` the path as the call named it                                                                                                                              |
+| Writing a file                              | `ERR_ACCESS_DENIED`, `permission: 'FileSystemWrite'`, `resource` the path as the call named it                                                                                                                             |
+| Connecting or listening                     | `ERR_ACCESS_DENIED`, `permission: 'Net'`                                                                                                                                                                                   |
+| Starting a child process                    | `ERR_ACCESS_DENIED`, `permission: 'ChildProcess'`, `resource` the command                                                                                                                                                  |
+| Starting a worker                           | `ERR_ACCESS_DENIED`, `permission: 'WorkerThreads'`                                                                                                                                                                         |
 | Importing, requiring, or resolving a module | `ERR_ACCESS_DENIED`, `permission: 'FileSystemRead'`, `resource` the module's file, or for a package, the first file Node reads, its `package.json`; a denied module anywhere in an `import()` graph rejects the `import()` |
-| Loading a native addon | `ERR_DLOPEN_DISABLED`, `Cannot load native addon because loading addons is disabled.` |
+| Loading a native addon                      | `ERR_DLOPEN_DISABLED`, `Cannot load native addon because loading addons is disabled.`                                                                                                                                      |
 
 An `ERR_ACCESS_DENIED` message names the flag that manages the permission, as in `Access to this API has been restricted. Use --allow-fs-read to manage permissions.` Network denials reach guest code through the same paths as in Node: a denied `fetch` rejects with an error whose `cause` is the `ERR_ACCESS_DENIED` error. `Deno` namespace APIs throw the same errors as their Node counterparts. The local language model keeps the Web API's `NotAllowedError`, as [Using the Prompt API](prompt-api.md) describes.
 

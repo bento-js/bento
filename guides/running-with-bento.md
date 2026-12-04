@@ -1,7 +1,6 @@
 ---
 id: guide.running-with-bento
 title: Running with Bento
-describes: [proposal.0001, proposal.0002, proposal.0003, proposal.0004]
 ---
 
 # Running with Bento
@@ -9,6 +8,8 @@ describes: [proposal.0001, proposal.0002, proposal.0003, proposal.0004]
 ## What it does
 
 The `bento` command runs your project. `bento run` starts a JavaScript, TypeScript, JSX, or TSX source file. `bento install` installs the project's dependencies through its declared pnpm toolchain.
+
+[`crates/bento_cli/src/arguments.rs`](../crates/bento_cli/src/arguments.rs) defines the commands and their options, and [`permission_flags.rs`](../crates/bento_cli/src/permission_flags.rs) the permission flags. [Proposal 0001](../proposals/0001-embeddable-typescript-runtime.md), [proposal 0002](../proposals/0002-web-prompt-api.md), [proposal 0003](../proposals/0003-node-permission-model.md), and [proposal 0004](../proposals/0004-remove-task-runner.md) record how they were introduced and changed.
 
 A `bento run` command without permission flags is unrestricted, as `node` is: the code it runs can do anything your user can. Running code you do not trust requires `--permission`, which restricts the launch to what its `--allow-*` flags allow. [Control what code may do](#control-what-code-may-do) lists the flags.
 
@@ -58,21 +59,21 @@ bento run [--permission] [--allow-fs-read=PATH]... [--allow-fs-write=PATH]... [-
           [--allow-language-model] [--watch] <script-path> [args...]
 ```
 
-| Flag | Allows | `process.permission.has()` scope |
-| --- | --- | --- |
-| `--allow-fs-read=PATH` | Reading files and directories | `fs.read` |
-| `--allow-fs-write=PATH` | Creating, changing, and removing files | `fs.write` |
-| `--allow-env=NAME` | Keeping environment variables | `env` |
-| `--allow-net` | Connecting to and listening on any host and port | `net` |
-| `--allow-child-process` | Starting subprocesses | `child` |
-| `--allow-worker` | Starting worker threads | `worker` |
-| `--allow-addons` | Loading native Node-API addons from any path | `addon` |
-| `--allow-wasi` | WASI | `wasi` |
-| `--allow-ffi` | FFI | `ffi` |
-| `--allow-inspector` | The inspector | `inspector` |
-| `--allow-openssl-store` | OpenSSL STORE loaders | `openssl.store` |
-| `--allow-fs-vfs` | Mounting a virtual file system | none, as in Node |
-| `--allow-language-model` | The local language model | `language-model` |
+| Flag                     | Allows                                           | `process.permission.has()` scope |
+| ------------------------ | ------------------------------------------------ | -------------------------------- |
+| `--allow-fs-read=PATH`   | Reading files and directories                    | `fs.read`                        |
+| `--allow-fs-write=PATH`  | Creating, changing, and removing files           | `fs.write`                       |
+| `--allow-env=NAME`       | Keeping environment variables                    | `env`                            |
+| `--allow-net`            | Connecting to and listening on any host and port | `net`                            |
+| `--allow-child-process`  | Starting subprocesses                            | `child`                          |
+| `--allow-worker`         | Starting worker threads                          | `worker`                         |
+| `--allow-addons`         | Loading native Node-API addons from any path     | `addon`                          |
+| `--allow-wasi`           | WASI                                             | `wasi`                           |
+| `--allow-ffi`            | FFI                                              | `ffi`                            |
+| `--allow-inspector`      | The inspector                                    | `inspector`                      |
+| `--allow-openssl-store`  | OpenSSL STORE loaders                            | `openssl.store`                  |
+| `--allow-fs-vfs`         | Mounting a virtual file system                   | none, as in Node                 |
+| `--allow-language-model` | The local language model                         | `language-model`                 |
 
 These are Node 26's flags, with Node's meanings. `--allow-language-model` is Bento's own, because Node has no language model.
 
@@ -133,16 +134,16 @@ Some operations are unavailable in every launch, because they are not permission
 
 In a restricted launch, a denied operation throws what Node 26 throws for the same operation:
 
-| Denied operation | What the code receives |
-| --- | --- |
-| Reading a file | `ERR_ACCESS_DENIED` with `permission: 'FileSystemRead'` and `resource` set to the path as the call named it |
-| Writing a file | `ERR_ACCESS_DENIED` with `permission: 'FileSystemWrite'` and the path as `resource` |
-| Connecting or listening | `ERR_ACCESS_DENIED` with `permission: 'Net'`; a denied `fetch` rejects with an error whose `cause` is that error |
-| Starting a subprocess | `ERR_ACCESS_DENIED` with `permission: 'ChildProcess'` and the command as `resource`; no process starts |
-| Starting a worker | `ERR_ACCESS_DENIED` with `permission: 'WorkerThreads'` |
-| Loading a native addon | `ERR_DLOPEN_DISABLED`: `Cannot load native addon because loading addons is disabled.` The addon's native code never runs. |
-| Using the language model | `LanguageModel.availability()` reports `unavailable`, and `LanguageModel.create()` rejects with `NotAllowedError` |
-| Reading a removed environment variable | No error: the value is `undefined` |
+| Denied operation                       | What the code receives                                                                                                    |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Reading a file                         | `ERR_ACCESS_DENIED` with `permission: 'FileSystemRead'` and `resource` set to the path as the call named it               |
+| Writing a file                         | `ERR_ACCESS_DENIED` with `permission: 'FileSystemWrite'` and the path as `resource`                                       |
+| Connecting or listening                | `ERR_ACCESS_DENIED` with `permission: 'Net'`; a denied `fetch` rejects with an error whose `cause` is that error          |
+| Starting a subprocess                  | `ERR_ACCESS_DENIED` with `permission: 'ChildProcess'` and the command as `resource`; no process starts                    |
+| Starting a worker                      | `ERR_ACCESS_DENIED` with `permission: 'WorkerThreads'`                                                                    |
+| Loading a native addon                 | `ERR_DLOPEN_DISABLED`: `Cannot load native addon because loading addons is disabled.` The addon's native code never runs. |
+| Using the language model               | `LanguageModel.availability()` reports `unavailable`, and `LanguageModel.create()` rejects with `NotAllowedError`         |
+| Reading a removed environment variable | No error: the value is `undefined`                                                                                        |
 
 An `ERR_ACCESS_DENIED` message names the flag that would allow the operation, as in `Access to this API has been restricted. Use --allow-fs-read to manage permissions.` `Deno` namespace APIs throw the same errors as their Node counterparts.
 
@@ -158,14 +159,14 @@ In a restricted launch, `process.permission` reports what the code holds and let
 
 Earlier Bento releases denied everything by default and used Deno's flag names. Commands that use them fail until you rewrite them:
 
-| Before | After |
-| --- | --- |
-| `--allow-read` / `--allow-read=a,b` | `--permission --allow-fs-read=*` / `--permission --allow-fs-read=a --allow-fs-read=b` |
-| `--allow-write=data` | `--permission --allow-fs-write=data` (add `/*` when `data` does not exist yet) |
-| `--allow-net` / `--allow-net=host:port` | `--permission --allow-net` (every host) |
-| `--allow-env=A,B` | `--permission --allow-env=A,B` |
-| `--allow-addons` / `--allow-addons=path` | `--permission --allow-addons` (every path) |
-| `--allow-language-model` / `--allow-language-model=false` | `--permission --allow-language-model` / `--permission` without it |
+| Before                                                    | After                                                                                 |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `--allow-read` / `--allow-read=a,b`                       | `--permission --allow-fs-read=*` / `--permission --allow-fs-read=a --allow-fs-read=b` |
+| `--allow-write=data`                                      | `--permission --allow-fs-write=data` (add `/*` when `data` does not exist yet)        |
+| `--allow-net` / `--allow-net=host:port`                   | `--permission --allow-net` (every host)                                               |
+| `--allow-env=A,B`                                         | `--permission --allow-env=A,B`                                                        |
+| `--allow-addons` / `--allow-addons=path`                  | `--permission --allow-addons` (every path)                                            |
+| `--allow-language-model` / `--allow-language-model=false` | `--permission --allow-language-model` / `--permission` without it                     |
 
 The removed flags are reported as unknown or malformed options. A command that passed no flags used to deny everything and now runs unrestricted, so add `--permission` wherever you relied on it to contain code. A nested launch that passes `--permission` no longer inherits the permissions its flags leave out. In a restricted launch, variables that `--allow-env` does not match are removed rather than hidden, writes to any variable succeed, and values from the project's environment files are visible. Code that checked for `NotCapable` or `PermissionDenied` errors must check for `ERR_ACCESS_DENIED` and `ERR_DLOPEN_DISABLED` instead.
 
@@ -297,14 +298,14 @@ A second Ctrl-C or termination signal does not wait: `bento` exits immediately w
 
 ### Exit codes
 
-| Code | When |
-| --- | --- |
-| `0` | The script finished successfully. |
-| The script's code | The script called `process.exit(code)` before the deadline, including from a signal listener or while Bento shut it down. |
-| pnpm's code | `pnpm install` failed. |
-| `130` | An interrupt (SIGINT, Ctrl-C) stopped the run: a script without a listener for it, or a script still running at the deadline or interrupted a second time. |
-| `143` | A termination signal (SIGTERM) stopped the run, in the same cases. |
-| `1` | Any other failure, reported with a message: no script file at the path, a usage error such as a malformed permission flag, an `--allow-*` flag without `--permission`, or a flag beyond an inherited ceiling, a malformed environment file, or a script that failed to start, could not load a module, was denied a permission, threw an uncaught exception, or ended while work it started had not settled. |
+| Code              | When                                                                                                                                                                                                                                                                                                                                                                                                         |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `0`               | The script finished successfully.                                                                                                                                                                                                                                                                                                                                                                            |
+| The script's code | The script called `process.exit(code)` before the deadline, including from a signal listener or while Bento shut it down.                                                                                                                                                                                                                                                                                    |
+| pnpm's code       | `pnpm install` failed.                                                                                                                                                                                                                                                                                                                                                                                       |
+| `130`             | An interrupt (SIGINT, Ctrl-C) stopped the run: a script without a listener for it, or a script still running at the deadline or interrupted a second time.                                                                                                                                                                                                                                                   |
+| `143`             | A termination signal (SIGTERM) stopped the run, in the same cases.                                                                                                                                                                                                                                                                                                                                           |
+| `1`               | Any other failure, reported with a message: no script file at the path, a usage error such as a malformed permission flag, an `--allow-*` flag without `--permission`, or a flag beyond an inherited ceiling, a malformed environment file, or a script that failed to start, could not load a module, was denied a permission, threw an uncaught exception, or ended while work it started had not settled. |
 
 ## Worked example
 
