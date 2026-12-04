@@ -46,7 +46,7 @@
 <li>Offer a Rust embedding interface whose host controls filesystem, networking, environment, subprocesses, module access, and runtime lifecycle.</li>
 <li>Support multiple runtime instances in a larger application, including scoped scripts used by coding agents.</li>
 <li>Support JavaScriptCore-backed execution on Apple platforms, especially iOS, without assuming that all Node APIs are available there.</li>
-<li>Integrate type checking, formatting, linting, bundling, testing, development serving, CSS, Markdown/MDX, dependency installation, and task execution through a coherent project model.</li>
+<li>Integrate type checking, formatting, linting, bundling, testing, development serving, CSS, Markdown/MDX, and dependency installation through a coherent project model.</li>
 <li>Compile into feature-selected binaries that omit unnecessary tooling and native capabilities.</li>
 <li>Retain the conventional JavaScript ecosystem&rsquo;s manifests, dependency semantics, and configuration formats wherever possible.</li>
 </ul>
@@ -81,7 +81,7 @@
 </span></span><span class="line"><span class="cl">tsrs / Oxlint / Oxfmt                Host capability adapters
 </span></span><span class="line"><span class="cl">Vite / Vitest                        Isolates / event loop
 </span></span><span class="line"><span class="cl">CSS / Markdown                       Deno extensions
-</span></span><span class="line"><span class="cl">Tasks / pnpm / Mise                  deno_core
+</span></span><span class="line"><span class="cl">pnpm                                 deno_core
 </span></span><span class="line"><span class="cl">     |                                      |
 </span></span><span class="line"><span class="cl">     +--------- shared module identity ----+
 </span></span><span class="line"><span class="cl">                                            |
@@ -165,11 +165,6 @@
 					<td><code>bento_package</code></td>
 					<td>pnpm-backed package installation, registries, lockfiles</td>
 					<td>Not required for already-resolved production modules</td>
-			</tr>
-			<tr>
-					<td><code>bento_task</code></td>
-					<td>Task graphs, environment injection, caching, process execution</td>
-					<td>Uses host process capabilities</td>
 			</tr>
 			<tr>
 					<td><code>bento_cli</code></td>
@@ -350,11 +345,6 @@
 					<td>pnpm 12 Rust crates</td>
 					<td>Lockfile, registry, store, workspace operations</td>
 			</tr>
-			<tr>
-					<td>Tasks and environments</td>
-					<td>Mise-derived concepts</td>
-					<td>Project task graph, tool paths, environment injection</td>
-			</tr>
 	</tbody>
 </table>
 <h3 id="development-server">Development server <a class="heading-anchor" href="#development-server" aria-label="Link to this section" data-pagefind-ignore>#</a></h3>
@@ -365,25 +355,20 @@
 <h3 id="compiler-and-cssmarkdown-pipelines">Compiler and CSS/Markdown pipelines <a class="heading-anchor" href="#compiler-and-cssmarkdown-pipelines" aria-label="Link to this section" data-pagefind-ignore>#</a></h3>
 <p>Oxc handles TypeScript stripping and JS/TS transformations; Rolldown handles graph-aware builds. <code>tsrs</code> performs semantic checking and declaration output where required. Lightning CSS and Sätteri contribute Rust-native processing, with JavaScript plugin hooks surfaced through the same controlled plugin execution service.</p>
 <p>The production runtime should not require any of these tools if build outputs have already been prepared.</p>
-<h2 id="dependencies-tasks-and-configuration">Dependencies, tasks, and configuration <a class="heading-anchor" href="#dependencies-tasks-and-configuration" aria-label="Link to this section" data-pagefind-ignore>#</a></h2>
-<p><code>package.json</code> is Bento&rsquo;s primary project entry point. Bento recognizes standard <code>scripts</code>, <code>dependencies</code>, <code>devDependencies</code>, <code>exports</code>, <code>imports</code>, <code>workspaces</code>, and <code>packageManager</code> fields. Dependent project commands are declared in the top-level <code>tasks</code> field and selected with <code>bento run &lt;task-name&gt;</code>. Other Bento-specific options, such as runtime configuration, live under a namespaced <code>bento</code> field rather than replacing existing standards.</p>
+<h2 id="dependencies-and-configuration">Dependencies and configuration <a class="heading-anchor" href="#dependencies-and-configuration" aria-label="Link to this section" data-pagefind-ignore>#</a></h2>
+<p><code>package.json</code> is Bento&rsquo;s primary project entry point. Bento recognizes standard <code>scripts</code>, <code>dependencies</code>, <code>devDependencies</code>, <code>exports</code>, <code>imports</code>, <code>workspaces</code>, and <code>packageManager</code> fields. Bento does not orchestrate project tasks: <code>scripts</code>, and workflows such as migrations or checks, belong to the package manager or whichever task runner the project chooses, which calls <code>bento</code> like any other command. Other Bento-specific options, such as runtime configuration, live under a namespaced <code>bento</code> field rather than replacing existing standards.</p>
 <p>An illustrative configuration:</p>
 <div class="highlight"><pre tabindex="0" class="chroma"><code class="language-json" data-lang="json"><span class="line"><span class="cl"><span class="p">{</span>
 </span></span><span class="line"><span class="cl">    <span class="nt">&#34;name&#34;</span><span class="p">:</span> <span class="s2">&#34;example&#34;</span><span class="p">,</span>
 </span></span><span class="line"><span class="cl">    <span class="nt">&#34;type&#34;</span><span class="p">:</span> <span class="s2">&#34;module&#34;</span><span class="p">,</span>
 </span></span><span class="line"><span class="cl">    <span class="nt">&#34;packageManager&#34;</span><span class="p">:</span> <span class="s2">&#34;pnpm@12.0.0&#34;</span><span class="p">,</span>
 </span></span><span class="line"><span class="cl">    <span class="nt">&#34;scripts&#34;</span><span class="p">:</span> <span class="p">{</span> <span class="nt">&#34;start&#34;</span><span class="p">:</span> <span class="s2">&#34;bento run src/server.ts&#34;</span> <span class="p">},</span>
-</span></span><span class="line"><span class="cl">    <span class="nt">&#34;tasks&#34;</span><span class="p">:</span> <span class="p">{</span>
-</span></span><span class="line"><span class="cl">        <span class="nt">&#34;check&#34;</span><span class="p">:</span> <span class="p">{</span> <span class="nt">&#34;dependsOn&#34;</span><span class="p">:</span> <span class="p">[</span><span class="s2">&#34;lint&#34;</span><span class="p">,</span> <span class="s2">&#34;types&#34;</span><span class="p">]</span> <span class="p">},</span>
-</span></span><span class="line"><span class="cl">        <span class="nt">&#34;types&#34;</span><span class="p">:</span> <span class="p">{</span> <span class="nt">&#34;command&#34;</span><span class="p">:</span> <span class="s2">&#34;tsc&#34;</span> <span class="p">},</span>
-</span></span><span class="line"><span class="cl">        <span class="nt">&#34;lint&#34;</span><span class="p">:</span> <span class="p">{</span> <span class="nt">&#34;command&#34;</span><span class="p">:</span> <span class="s2">&#34;oxlint&#34;</span> <span class="p">}</span>
-</span></span><span class="line"><span class="cl">    <span class="p">},</span>
 </span></span><span class="line"><span class="cl">    <span class="nt">&#34;bento&#34;</span><span class="p">:</span> <span class="p">{</span>
 </span></span><span class="line"><span class="cl">        <span class="nt">&#34;runtime&#34;</span><span class="p">:</span> <span class="p">{</span> <span class="nt">&#34;profile&#34;</span><span class="p">:</span> <span class="s2">&#34;node&#34;</span> <span class="p">}</span>
 </span></span><span class="line"><span class="cl">    <span class="p">}</span>
 </span></span><span class="line"><span class="cl"><span class="p">}</span></span></span></code></pre></div><p>The exact schema is to be specified independently of the underlying crates. Existing files such as <code>pnpm-workspace.yaml</code>, <code>pnpm-lock.yaml</code>, <code>yarn.lock</code>, <code>package-lock.json</code>, <code>vite.config.ts</code>, and <code>tsconfig.json</code> are recognized according to their native semantics. Reading another package manager&rsquo;s lockfile does not imply that Bento can install from it with full fidelity; unsupported operations must either delegate to the declared manager or fail clearly, rather than rewrite it silently.</p>
-<p>pnpm 12 provides the preferred installation and store implementation. <code>npm:</code> loading is routed through resolution and the package service, with deterministic lockfile and offline behavior. Mise concepts inform task dependencies, environment interpolation, tool-path injection (including <code>node_modules/.bin</code>), and caching, without making Mise itself a mandatory runtime dependency.</p>
-<p>The CLI exposes coherent commands such as <code>bento run</code> for scripts and named tasks, <code>dev</code>, <code>test</code>, <code>typecheck</code>, <code>lint</code>, <code>fmt</code>, <code>build</code>, and <code>install</code>; these map onto the same underlying libraries available to embedders. <a href="/bento/pr-preview/pr-278/proposals/0001-embeddable-typescript-runtime/">Proposal 0001</a> specifies the initial supported subset, including Node-backed package tools within tasks.</p>
+<p>pnpm 12 provides the preferred installation and store implementation. <code>npm:</code> loading is routed through resolution and the package service, with deterministic lockfile and offline behavior.</p>
+<p>The CLI exposes coherent commands such as <code>bento run</code> for source files, <code>dev</code>, <code>test</code>, <code>typecheck</code>, <code>lint</code>, <code>fmt</code>, <code>build</code>, and <code>install</code>; these map onto the same underlying libraries available to embedders. <a href="/bento/pr-preview/pr-278/proposals/0001-embeddable-typescript-runtime/">Proposal 0001</a> specifies the initial supported subset.</p>
 <h2 id="build-configurations-and-deployment">Build configurations and deployment <a class="heading-anchor" href="#build-configurations-and-deployment" aria-label="Link to this section" data-pagefind-ignore>#</a></h2>
 <p>Bento distinguishes <strong>compiled feature sets</strong> from <strong>runtime profiles</strong>.</p>
 <p>Compiled features determine whether a binary contains an engine backend, transforms, type checker, package manager, dev server, test runner, Node extensions, or platform adapters. Runtime profiles choose which APIs and capabilities an instance exposes from those available features.</p>
@@ -398,7 +383,7 @@
 	<tbody>
 			<tr>
 					<td>Full</td>
-					<td>Runtime plus compiler, type checker, package manager, formatting, linting, dev, test, and tasks</td>
+					<td>Runtime plus compiler, type checker, package manager, formatting, linting, dev, and test</td>
 					<td>Development workstation</td>
 			</tr>
 			<tr>
@@ -508,7 +493,7 @@
         <li><a href="#compiler-and-cssmarkdown-pipelines">Compiler and CSS/Markdown pipelines</a></li>
       </ul>
     </li>
-    <li><a href="#dependencies-tasks-and-configuration">Dependencies, tasks, and configuration</a></li>
+    <li><a href="#dependencies-and-configuration">Dependencies and configuration</a></li>
     <li><a href="#build-configurations-and-deployment">Build configurations and deployment</a></li>
     <li><a href="#embedding-contracts">Embedding contracts</a></li>
     <li><a href="#security-and-observability">Security and observability</a></li>
