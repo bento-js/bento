@@ -1,0 +1,1 @@
+import{t as e}from"./framework.aUqElhQb.js";var t={root:()=>e(()=>import(`./@localSearchIndexroot.ul-xwnzB.js`),[])};export{t as default};
