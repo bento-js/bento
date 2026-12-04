@@ -11,6 +11,7 @@ Bento is an embeddable TypeScript runtime and web toolchain written in Rust: a C
 - `crates/`: the runtime, compiler, host, package, prompt, task, workspace, and CLI crates. `crates/bento_cli` builds the `bento` executable.
 - `examples/`: the guest book's Rust embedding host, the Prompt API example, and the direct-source example. `fixtures/remix-guest-book/` is the guest-book application. Both trees hold independent projects with their own installs and lockfiles, outside the gate's formatters and linters.
 - `bench/`: the benchmark harness, in TypeScript with Vitest. `bench/results/` holds recorded output and is never reformatted.
+- `apps/node-compat/`: the local Node compatibility dashboard and its collectors, an independent Remix 3.3 project with its own `mise.toml`, install, and Oxfmt and Oxlint settings. The root formatters and linters skip it; `mise run check` runs its own check instead.
 - `tools/crate-dependencies.ts`: enforces policy.0001. Node runs it through native type stripping, so it stays erasable TypeScript.
 - `docs/`: the Hugo configuration for the record site, which Workbench's theme renders from where the vision, records, and guides live.
 - `.agents/skills/writing-rust/`: this repository's Rust conventions. Read it before changing a crate.
@@ -20,11 +21,12 @@ Bento is an embeddable TypeScript runtime and web toolchain written in Rust: a C
 Beyond Workbench's task interface (`setup`, `check`, `fmt`, `status`, `validate`, and the `beads:*` tasks):
 
 - `mise run rust` is the Rust gate: rustfmt, Clippy, rustdoc, and every crate's tests, on macOS with Apple silicon. It is deliberately outside `mise run check`: the default build needs macOS 27 with SDK 27 and the suite takes minutes, so CI runs it on its macOS runners and you run it whenever a change touches a crate. Only `cargo fmt --check` is cheap enough for every commit, and hk runs it.
-- `mise run build` builds the CLI; `mise run dev -- <arguments>` runs it from source, such as `mise run dev -- run --allow-read=. main.ts`.
+- `mise run build` builds the CLI; `mise run dev -- <arguments>` runs it from source, such as `mise run dev -- run main.ts`.
 - `mise run package` builds the default CLI's release archive, `artifacts/bento-aarch64-apple-darwin.tar.gz`, with `--release --locked`, and fails unless the binary declares `minos 27.0`. `mise run package -- backend-free` builds `artifacts/bento-backend-free-aarch64-apple-darwin.tar.gz` with `--no-default-features`. Each archive holds `bento` under one top-level directory.
 - `mise run release` runs `knope release` under Varlock with only `GITHUB_TOKEN` loaded: it tags `v<version>` and publishes the GitHub release with both archives from `artifacts/`. Only `release.yml` runs it.
 - `mise run lint`, `mise run typecheck`, and `mise run test` cover the TypeScript: Oxlint, tsrs (and tsc for the Prompt API example), `node --test` for `tools/`, and Vitest for `bench/`. `mise run check` runs all three.
 - `mise run deps:policy` checks that no crate depends on the SWC stack; `mise run check` runs it.
+- `mise run compat:setup`, `compat:dev`, `compat:prepare`, `compat:collect`, and `compat:check` run the dashboard's tasks in `apps/node-compat/`. `mise run setup` runs `compat:setup` and `mise run check` runs `compat:check`.
 - `mise run docs:build` builds the record site into `docs/public/`; `mise run docs:dev` serves it.
 
 ## Platform rules
