@@ -8,7 +8,7 @@ This file holds only what is true of this project. The process itself comes from
 
 Bento is an embeddable TypeScript runtime and web toolchain written in Rust: a Cargo workspace plus the TypeScript that supports it. [`ARCHITECTURE.md`](ARCHITECTURE.md) maps the crates; [`VISION.md`](VISION.md) holds the direction.
 
-- `crates/`: the runtime, compiler, host, package, prompt, task, workspace, and CLI crates. `crates/bento_cli` builds the `bento` executable.
+- `crates/`: the runtime, compiler, host, package, prompt, workspace, and CLI crates. `crates/bento_cli` builds the `bento` executable.
 - `examples/`: the guest book's Rust embedding host, the Prompt API example, and the direct-source example. `fixtures/remix-guest-book/` is the guest-book application. Both trees hold independent projects with their own installs and lockfiles, outside the gate's formatters and linters.
 - `bench/`: the benchmark harness, in TypeScript with Vitest. `bench/results/` holds recorded output and is never reformatted.
 - `apps/node-compat/`: the local Node compatibility dashboard and its collectors, an independent Remix 3.3 project with its own `mise.toml`, install, and Oxfmt and Oxlint settings. The root formatters and linters skip it; `mise run check` runs its own check instead.
