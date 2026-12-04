@@ -6,8 +6,8 @@
 # publish to Cloudflare instead (`workbench project init --site cloudflare`), which can gate a
 # preview behind Cloudflare Access — GitHub Pages cannot serve privately outside Enterprise.
 #
-# GitHub Pages serves the `gh-pages` branch through pages.yml, which deploys it after this
-# workflow or Docs succeeds.
+# Requires GitHub Pages with GitHub Actions as its source; pages.yml deploys `gh-pages`
+# after successful Docs or Preview runs.
 
 name: Preview
 
