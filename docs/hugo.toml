@@ -33,6 +33,12 @@ weight = 10
 name = "Architecture"
 pageRef = "/architecture"
 weight = 20
+# The compatibility dashboard, which `mise run docs:build` builds into `compat/` after Hugo.
+# docs/compat.md gives it an address under the base URL without rendering anything there.
+[[menus.main]]
+name = "Compatibility"
+pageRef = "/compat"
+weight = 25
 [[menus.main]]
 name = "Guides"
 pageRef = "/guides"
@@ -59,6 +65,9 @@ target = "content/VISION.md"
 [[module.mounts]]
 source = "../ARCHITECTURE.md"
 target = "content/ARCHITECTURE.md"
+[[module.mounts]]
+source = "compat.md"
+target = "content/compat.md"
 [[module.mounts]]
 source = "../guides"
 target = "content/guides"

@@ -1,5 +1,12 @@
 {
-    "ignorePatterns": ["pnpm-workspace.yaml", "pnpm-lock.yaml", "mise.lock", ".data/**"],
+    "ignorePatterns": [
+        "pnpm-workspace.yaml",
+        "pnpm-lock.yaml",
+        "mise.lock",
+        ".data/**",
+        "dist/**",
+        "publication/snapshot.json",
+    ],
     "printWidth": 100,
     "tabWidth": 4,
     "arrowParens": "avoid",

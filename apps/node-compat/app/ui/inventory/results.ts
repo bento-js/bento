@@ -16,7 +16,10 @@ export const ENTRY_FILTER_OPTIONS: FilterOption[] = [
     ...INVENTORY_STATUSES.map(status => ({ value: status, label: INVENTORY_LABELS[status] })),
 ];
 
-export function matchesEntry(entry: InventoryResult, query: ResultQuery<EntryFilter>): boolean {
+export function matchesEntry(
+    entry: Pick<InventoryResult, "module" | "name" | "status">,
+    query: ResultQuery<EntryFilter>,
+): boolean {
     if (query.module !== "" && entry.module !== query.module) return false;
     if (!containsText(entry.name, query.q)) return false;
     if (query.status === "problems") return entry.status !== "present";
@@ -33,7 +36,7 @@ export interface InventoryModuleRow {
 }
 
 export function summarizeInventoryModules(
-    entries: readonly InventoryResult[],
+    entries: readonly Pick<InventoryResult, "module" | "status">[],
 ): InventoryModuleRow[] {
     let rows = new Map<string, InventoryModuleRow>();
     for (let entry of entries) {

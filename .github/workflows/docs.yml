@@ -1,10 +1,11 @@
-# Publishes the documentation site from the default branch to the root of `gh-pages`, alongside
-# the per-pull-request previews that live under `pr-preview/`.
+# Publishes documentation and the public compatibility snapshot to `gh-pages`,
+# preserving per-pull-request previews under `pr-preview/`. Pages deploys that branch.
 #
 # PRIVACY — READ BEFORE ADOPTING
 #
-# This publishes your guides to the public internet. The kit's default is that guides are
-# private, and this workflow is the one place that default can be broken by accident.
+# Only tracked documentation and the validated public compatibility snapshot enter this build.
+# Local SQLite databases, raw diagnostics, and machine paths must never be published.
+# The final Pages deployment has its own public-repository guard in pages.yml.
 #
 # The job is therefore gated on the repository being public. A private repository will skip it
 # rather than publish, and GitHub Pages cannot serve privately outside Enterprise anyway. If your
@@ -36,6 +37,9 @@ jobs:
             - uses: actions/checkout@v7
 
             - uses: jdx/mise-action@v5
+
+            # The compatibility dashboard's build runs on its own dependencies.
+            - run: mise run compat:setup
 
             # Pages serves this repository at /<name>/, so the site's base URL must match or every
             # asset and link resolves against the domain root. Hugo reads HUGO_BASEURL in place of

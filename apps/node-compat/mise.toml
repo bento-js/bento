@@ -41,3 +41,12 @@ run = "oxfmt"
 
 [tasks.check]
 run = ["oxfmt --check", "oxlint --disable-nested-config --deny-warnings", "tsc", "remix test"]
+
+[tasks."site:snapshot"]
+description = "Export measured runs to the privacy-checked public snapshot"
+run = "node publication/export-data.ts"
+
+[tasks."site:build"]
+description = "Build the static public dashboard"
+env = { NODE_ENV = "production" }
+run = "node --import remix/node-tsx publication/build.ts"

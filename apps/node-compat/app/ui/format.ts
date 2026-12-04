@@ -29,7 +29,7 @@ export function formatElapsed(startedAt: string, finishedAt: string | null): str
     return Number.isFinite(elapsed) && elapsed >= 0 ? formatDuration(elapsed) : null;
 }
 
-export function formatExit(execution: Execution): string {
+export function formatExit(execution: Pick<Execution, "exitCode" | "signal">): string {
     if (execution.signal !== null) return `signal ${execution.signal}`;
     if (execution.exitCode !== null) return `exit ${execution.exitCode}`;
     return "no exit recorded";

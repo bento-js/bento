@@ -6,7 +6,8 @@
 # publish to Cloudflare instead (`workbench project init --site cloudflare`), which can gate a
 # preview behind Cloudflare Access — GitHub Pages cannot serve privately outside Enterprise.
 #
-# Requires GitHub Pages enabled with its source set to the `gh-pages` branch.
+# GitHub Pages serves the `gh-pages` branch through pages.yml, which deploys it after this
+# workflow or Docs succeeds.
 
 name: Preview
 
@@ -30,6 +31,9 @@ jobs:
             - uses: actions/checkout@v7
 
             - uses: jdx/mise-action@v5
+
+            # The compatibility dashboard's build runs on its own dependencies.
+            - run: mise run compat:setup
 
             # The base URL must match the path the preview is served from, or every asset and link
             # 404s. Hugo reads HUGO_BASEURL in place of `baseURL` in docs/hugo.toml.

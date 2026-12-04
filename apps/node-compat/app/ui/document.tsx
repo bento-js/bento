@@ -1,12 +1,11 @@
 import type { Handle, RemixNode } from "remix/component";
 
-import { css } from "remix/component";
+import type { ChromeLink, Section } from "#app/ui/chrome.tsx";
 
 import { routes } from "#app/routes.ts";
-import { Theme, theme } from "#app/ui/theme.tsx";
+import { Chrome } from "#app/ui/chrome.tsx";
+import { Theme } from "#app/ui/theme.tsx";
 import { stylesheetHref } from "#app/utils/assets.ts";
-
-export type Section = "behavior" | "inventory" | "history" | "compare";
 
 export interface DocumentProps {
     title: string;
@@ -14,7 +13,7 @@ export interface DocumentProps {
     children?: RemixNode;
 }
 
-const NAVIGATION: { section: Section; label: string; href: string }[] = [
+const NAVIGATION: ChromeLink[] = [
     { section: "behavior", label: "Behavior", href: routes.home.href() },
     { section: "inventory", label: "Availability", href: routes.inventory.href() },
     { section: "history", label: "History", href: routes.runs.index.href() },
@@ -34,116 +33,11 @@ export function Document(handle: Handle<DocumentProps>) {
                     <link href={stylesheetHref} rel="stylesheet" />
                 </head>
                 <body>
-                    <a href="#main" mix={skipLinkStyle}>
-                        Skip to content
-                    </a>
-                    <header mix={headerStyle}>
-                        <div mix={barStyle}>
-                            <a href={routes.home.href()} mix={brandStyle}>
-                                Bento <span mix={brandDetailStyle}>Node compatibility</span>
-                            </a>
-                            <nav aria-label="Dashboard">
-                                <ul mix={navListStyle}>
-                                    {NAVIGATION.map(item => (
-                                        <li key={item.section}>
-                                            <a
-                                                aria-current={
-                                                    item.section === section ? "page" : undefined
-                                                }
-                                                href={item.href}
-                                            >
-                                                {item.label}
-                                            </a>
-                                        </li>
-                                    ))}
-                                </ul>
-                            </nav>
-                        </div>
-                    </header>
-                    <main id="main" mix={mainStyle} tabIndex={-1}>
+                    <Chrome homeHref={routes.home.href()} navigation={NAVIGATION} section={section}>
                         {children}
-                    </main>
+                    </Chrome>
                 </body>
             </html>
         );
     };
 }
-
-let skipLinkStyle = css({
-    position: "absolute",
-    left: theme.space.md,
-    top: "-3rem",
-    zIndex: 10,
-    padding: `${theme.space.sm} ${theme.space.lg}`,
-    backgroundColor: theme.surface.lvl0,
-    border: `1px solid ${theme.colors.border.default}`,
-    borderRadius: theme.radius.md,
-    "&:focus": { top: theme.space.md },
-});
-
-let headerStyle = css({
-    borderBottom: `1px solid ${theme.colors.border.subtle}`,
-    backgroundColor: theme.surface.lvl1,
-});
-
-let barStyle = css({
-    display: "flex",
-    flexWrap: "wrap",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: `${theme.space.md} ${theme.space.xxl}`,
-    maxWidth: "90rem",
-    margin: "0 auto",
-    padding: `${theme.space.lg} ${theme.space.xxl}`,
-    "@media (max-width: 40rem)": {
-        padding: `${theme.space.md} ${theme.space.xl}`,
-    },
-});
-
-let brandStyle = css({
-    color: theme.colors.text.primary,
-    fontWeight: theme.fontWeight.semibold,
-    textDecoration: "none",
-    "&:hover": { color: theme.colors.text.primary },
-});
-
-let brandDetailStyle = css({
-    color: theme.colors.text.muted,
-    fontWeight: theme.fontWeight.normal,
-});
-
-let navListStyle = css({
-    display: "flex",
-    flexWrap: "wrap",
-    gap: theme.space.sm,
-    "& a": {
-        display: "inline-block",
-        padding: `${theme.space.sm} ${theme.space.lg}`,
-        borderRadius: theme.radius.md,
-        color: theme.colors.text.secondary,
-        textDecoration: "none",
-    },
-    "& a:hover": {
-        color: theme.colors.text.primary,
-        backgroundColor: theme.surface.lvl2,
-    },
-    '& a[aria-current="page"]': {
-        color: theme.colors.text.link,
-        backgroundColor: theme.surface.lvl0,
-        boxShadow: `inset 0 0 0 1px ${theme.colors.border.default}`,
-        fontWeight: theme.fontWeight.medium,
-    },
-});
-
-let mainStyle = css({
-    display: "flex",
-    flexDirection: "column",
-    gap: theme.space.xxl,
-    maxWidth: "90rem",
-    margin: "0 auto",
-    padding: `${theme.space.xxl} ${theme.space.xxl} ${theme.space.xxxl}`,
-    "&:focus": { outline: "none" },
-    "@media (max-width: 40rem)": {
-        padding: `${theme.space.xl} ${theme.space.xl} ${theme.space.xxl}`,
-    },
-});

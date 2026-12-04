@@ -1,0 +1,36 @@
+name: Pages
+
+on:
+    workflow_dispatch:
+    workflow_run:
+        workflows: [Docs, Preview]
+        types: [completed]
+
+concurrency:
+    group: pages-production
+    cancel-in-progress: false
+
+permissions:
+    contents: read
+    pages: write
+    id-token: write
+
+jobs:
+    deploy:
+        if: ${{ !github.event.repository.private && (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success') }}
+        runs-on: ubuntu-latest
+        environment:
+            name: github-pages
+            url: ${{ steps.deployment.outputs.page_url }}
+        steps:
+            - uses: actions/checkout@v7
+              with:
+                  ref: gh-pages
+                  path: site
+                  persist-credentials: false
+            - uses: actions/configure-pages@v5
+            - uses: actions/upload-pages-artifact@v4
+              with:
+                  path: site
+            - id: deployment
+              uses: actions/deploy-pages@v4

@@ -177,8 +177,14 @@ run = "cargo run -p bento_cli --"
 # ── The record site ──────────────────────────────────────────────────────────
 
 [tasks."docs:build"]
-description = "Build the site into docs/public, then index it for search (HUGO_BASEURL sets a deployed base URL)"
-run = ["hugo build --source docs --cleanDestinationDir", "pagefind --site docs/public"]
+description = "Build the site and the public compatibility dashboard into docs/public, and index the site for search (HUGO_BASEURL sets a deployed base URL)"
+# Hugo empties docs/public first, so the dashboard is built after it, into `compat/`. The
+# dashboard takes a base path rather than a URL: the path of HUGO_BASEURL, or `/` locally.
+run = [
+    "hugo build --source docs --cleanDestinationDir",
+    "pagefind --site docs/public",
+    '''base="${HUGO_BASEURL:-/}"; case "$base" in *://*) base="/${base#*://*/}" ;; esac; mise run compat:site -- --out ../../docs/public/compat --base "${base}compat/"''',
+]
 
 [tasks."docs:dev"]
 description = "Serve the site with live reload; search needs `mise run docs:build`"
@@ -210,6 +216,16 @@ run = "mise run collect --"
 description = "Check the compatibility dashboard and collectors"
 dir = "apps/node-compat"
 run = "mise run check"
+
+[tasks."compat:snapshot"]
+description = "Export safe public compatibility results from the local database"
+dir = "apps/node-compat"
+run = "mise run site:snapshot --"
+
+[tasks."compat:site"]
+description = "Build the static compatibility dashboard for GitHub Pages"
+dir = "apps/node-compat"
+run = "mise run site:build --"
 
 # ── Releases ─────────────────────────────────────────────────────────────────
 
