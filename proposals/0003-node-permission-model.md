@@ -167,7 +167,7 @@ bento run [--permission] [--allow-fs-read=PATH]... [--allow-fs-write=PATH]... [-
 
 ### Environment variables
 
-- An unrestricted instance sees the whole prepared environment: inherited variables, the project's environment files, and the watch-mode `NODE_ENV` default, with the precedence [Tasks and Environment](../guides/tasks-and-environment.md) describes.
+- An unrestricted instance sees the whole prepared environment: inherited variables, the project's environment files, and the watch-mode `NODE_ENV` default, with the precedence [Environment Files](../guides/environment-files.md) describes.
 - When a restricted instance starts, Bento removes every variable that `--allow-env` does not match, except:
   - the variables in Node's always-kept list at v27.0.0-alpha.0.2.0 (`src/permission/env_permission.cc`); and
   - the values Bento itself prepared for the launch: those read from the project's environment files, and the watch-mode `NODE_ENV` default. These are Bento's counterpart of Node's `--env-file` values. When a variable comes from both an environment file and the inherited environment and `--allow-env` does not match it, the inherited value is removed and the file's value is kept.
@@ -252,7 +252,7 @@ These are the only intended differences from Node 26.13.1, and from Node v27.0.0
 
 ### Documentation and fixtures
 
-[Running with Bento](../guides/running-with-bento.md), [Embedding Bento](../guides/embedding-bento.md), [Node Compatibility](../guides/node-compatibility.md), [Tasks and Environment](../guides/tasks-and-environment.md), [Using the Prompt API](../guides/prompt-api.md), and the guest-book embedding example are rewritten from this proposal. The guest-book fixture's tasks, the examples, the benchmark harness, and CI's preview commands move to the new flags.
+[Running with Bento](../guides/running-with-bento.md), [Embedding Bento](../guides/embedding-bento.md), [Node Compatibility](../guides/node-compatibility.md), Tasks and Environment (now [Environment Files](../guides/environment-files.md)), [Using the Prompt API](../guides/prompt-api.md), and the guest-book embedding example are rewritten from this proposal. The guest-book fixture's tasks, the examples, the benchmark harness, and CI's preview commands move to the new flags.
 
 ## Compatibility
 

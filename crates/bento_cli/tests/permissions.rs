@@ -1,10 +1,10 @@
 //! What a launch may do: everything without `--permission`, only what its flags allow with
-//! it, and never more than the ceiling a launch inherits from the task that started it.
+//! it, and never more than the ceiling it inherits from the program that started it.
 
 mod support;
 
 use std::path::Path;
-use std::process::Output;
+use std::process::{Command, Output};
 use std::time::Duration;
 
 use serde_json::json;
@@ -13,18 +13,17 @@ use bento_host::{CEILING_ENV, EnvPattern, PathPattern, PermissionSet, Permission
 use support::running::Background;
 use support::{TempProject, stderr, stdout};
 
-/// A project whose `ceiling` task records the permissions its launch hands to task commands,
-/// with tasks that start nested launches.
+/// Records the ceiling the script hands the processes it starts, which is what its launch
+/// holds, in `ceiling.json`. Starting a process needs `--allow-child-process` when restricted.
+const RECORD_CEILING: &str = "import { execFileSync } from 'node:child_process';\n\
+     execFileSync('/bin/sh', ['-c', 'printf %s \"$BENTO_PERMISSION_CEILING\" > ceiling.json']);\n";
+
+/// A project whose `record.mjs` records the permissions its launch holds and whose
+/// `scripts/hello.mjs` prints a greeting.
 fn project() -> TempProject {
-    let temp = TempProject::with_tasks(json!({
-        "ceiling": "printf '%s' \"$BENTO_PERMISSION_CEILING\" > ceiling.json",
-        "nested": "bento run ceiling",
-        "narrowed": "bento run --permission --allow-fs-read=data/inner ceiling",
-        "widened": "bento run --permission --allow-fs-read=. ceiling",
-        "net-widened": "bento run --permission --allow-net ceiling",
-        "nested-script": "bento run --permission scripts/hello.mjs",
-    }));
+    let temp = TempProject::new(json!({ "type": "module" }));
     temp.write("data/inner/entry.txt", "");
+    temp.write("record.mjs", RECORD_CEILING);
     temp.write("scripts/hello.mjs", "console.log('hello from the nested script');\n");
     temp
 }
@@ -37,25 +36,24 @@ fn beneath(directory: &Path) -> PathPattern {
     PathPattern::prefix(format!("{}/", directory.display()))
 }
 
+/// `bento <arguments>` in `temp`, started under the inherited `ceiling`.
+fn under(temp: &TempProject, ceiling: &Permissions, arguments: &[&str]) -> Command {
+    let mut command = temp.bento(arguments);
+    command.env(CEILING_ENV, ceiling.to_ceiling_value().unwrap());
+    command
+}
+
 fn succeeded(output: &Output) {
     assert!(output.status.success(), "{}{}", stdout(output), stderr(output));
 }
 
-/// Asserts that `output` is a failure that stopped before anything ran, and returns its
+/// Asserts that `output` is a failure that stopped before the script ran, and returns its
 /// report.
 fn failed_before_running(temp: &TempProject, output: &Output) -> String {
     assert_eq!(output.status.code(), Some(1), "{}", stderr(output));
+    assert_eq!(stdout(output), "");
     assert!(!temp.exists("ceiling.json"));
     stderr(output)
-}
-
-#[test]
-fn a_launch_without_permission_is_unrestricted() {
-    let temp = project();
-
-    succeeded(&temp.bento(&["run", "ceiling"]).output().unwrap());
-
-    assert_eq!(recorded(&temp), Permissions::unrestricted());
 }
 
 #[test]
@@ -123,74 +121,91 @@ fn only_the_entry_is_readable_without_a_flag() {
 }
 
 #[test]
-fn a_nested_launch_without_permission_holds_exactly_its_ceiling() {
+fn a_launch_without_permission_holds_exactly_its_inherited_ceiling() {
     let temp = project();
-    let flags = ["--permission", "--allow-fs-read=data", "--allow-net", "--allow-env=PORT"];
-
-    let output = temp.bento(&[&["run"], &flags[..], &["nested"]].concat()).output().unwrap();
-
-    succeeded(&output);
-    let expected = PermissionSet {
-        fs_read: Scope::only([beneath(&temp.path("data"))]),
+    let ceiling = Permissions::restricted(PermissionSet {
+        fs_read: Scope::only([beneath(temp.root())]),
         net: true,
         env: Scope::only([EnvPattern::parse("PORT").unwrap()]),
+        child_process: true,
         ..PermissionSet::default()
-    };
-    assert_eq!(recorded(&temp), Permissions::restricted(expected));
+    });
+
+    succeeded(&under(&temp, &ceiling, &["run", "record.mjs"]).output().unwrap());
+
+    assert_eq!(recorded(&temp), ceiling);
 }
 
 #[test]
-fn a_nested_launch_under_an_unrestricted_ceiling_is_unrestricted() {
+fn a_launch_under_an_unrestricted_ceiling_is_unrestricted() {
     let temp = project();
+    temp.write("probe.mjs", "console.log(process.permission === undefined);\n");
 
-    succeeded(&temp.bento(&["run", "nested"]).output().unwrap());
+    let output = under(&temp, &Permissions::unrestricted(), &["run", "probe.mjs"]).output();
 
-    assert_eq!(recorded(&temp), Permissions::unrestricted());
-}
-
-#[test]
-fn a_nested_launch_with_permission_holds_only_what_its_own_flags_allow() {
-    let temp = project();
-    let flags = ["--permission", "--allow-fs-read=data", "--allow-net"];
-
-    let output = temp.bento(&[&["run"], &flags[..], &["narrowed"]].concat()).output().unwrap();
-
+    let output = output.unwrap();
     succeeded(&output);
+    assert_eq!(stdout(&output), "true\n");
+}
+
+/// The ceiling allows the network, but the launch's own flags do not ask for it.
+#[test]
+fn a_launch_with_permission_holds_only_what_its_own_flags_allow_and_its_script() {
+    let temp = project();
+    let ceiling = Permissions::restricted(PermissionSet {
+        fs_read: Scope::only([beneath(temp.root())]),
+        net: true,
+        child_process: true,
+        ..PermissionSet::default()
+    });
+    let flags = ["--permission", "--allow-fs-read=data/inner", "--allow-child-process"];
+
+    let mut command = under(&temp, &ceiling, &[&["run"], &flags[..], &["record.mjs"]].concat());
+
+    succeeded(&command.output().unwrap());
     let expected = PermissionSet {
-        fs_read: Scope::only([beneath(&temp.path("data/inner"))]),
+        fs_read: Scope::only([
+            beneath(&temp.path("data/inner")),
+            PathPattern::Exact(temp.path("record.mjs")),
+        ]),
+        child_process: true,
         ..PermissionSet::default()
     };
     assert_eq!(recorded(&temp), Permissions::restricted(expected));
 }
 
 #[test]
-fn a_nested_flag_beyond_the_ceiling_fails_before_its_task_runs() {
+fn a_flag_beyond_the_ceiling_fails_before_the_script_runs() {
     let temp = project();
+    let ceiling = Permissions::restricted(PermissionSet {
+        fs_read: Scope::only([beneath(&temp.path("data"))]),
+        child_process: true,
+        ..PermissionSet::default()
+    });
+    let flags = ["--permission", "--allow-fs-read=.", "--allow-child-process"];
 
-    let output =
-        temp.bento(&["run", "--permission", "--allow-fs-read=data", "widened"]).output().unwrap();
+    let mut command = under(&temp, &ceiling, &[&["run"], &flags[..], &["record.mjs"]].concat());
 
-    let message = failed_before_running(&temp, &output);
+    let message = failed_before_running(&temp, &command.output().unwrap());
     let excess = format!(
         "error: --allow-fs-read={}/* asks for more than the inherited fs-read permission: {}/data/*\n",
         temp.root().display(),
         temp.root().display(),
     );
-    assert!(message.contains(&excess), "{message}");
-    assert!(message.contains("task `widened` failed"), "{message}");
+    assert_eq!(message, excess);
 }
 
 #[test]
-fn a_nested_boolean_flag_beyond_the_ceiling_names_the_flag_alone() {
+fn a_boolean_flag_beyond_the_ceiling_names_the_flag_alone() {
     let temp = project();
+    let ceiling = Permissions::restricted(PermissionSet::default());
 
-    let output = temp.bento(&["run", "--permission", "net-widened"]).output().unwrap();
+    let mut command = under(&temp, &ceiling, &["run", "--permission", "--allow-net", "record.mjs"]);
 
-    let message = failed_before_running(&temp, &output);
-    assert!(
-        message
-            .contains("error: --allow-net asks for more than the inherited net permission: none\n"),
-        "{message}"
+    let message = failed_before_running(&temp, &command.output().unwrap());
+    assert_eq!(
+        message,
+        "error: --allow-net asks for more than the inherited net permission: none\n"
     );
 }
 
@@ -222,22 +237,29 @@ fn an_unreadable_inherited_ceiling_fails_closed() {
     let temp = project();
 
     let output =
-        temp.bento(&["run", "ceiling"]).env(CEILING_ENV, "not permissions").output().unwrap();
+        temp.bento(&["run", "record.mjs"]).env(CEILING_ENV, "not permissions").output().unwrap();
 
     let message = failed_before_running(&temp, &output);
     assert!(message.contains(CEILING_ENV), "{message}");
 }
 
 #[test]
-fn a_nested_script_is_readable_only_when_the_ceiling_allows_reading_it() {
+fn a_restricted_script_is_readable_only_when_the_ceiling_allows_reading_it() {
     let temp = project();
     let restricted = |read: &str| {
-        let flag = format!("--allow-fs-read={read}");
-        temp.bento(&["run", "--permission", &flag, "nested-script"]).output().unwrap()
+        let set = PermissionSet {
+            fs_read: Scope::only([beneath(&temp.path(read))]),
+            ..PermissionSet::default()
+        };
+        let ceiling = Permissions::restricted(set);
+        under(&temp, &ceiling, &["run", "--permission", "scripts/hello.mjs"]).output().unwrap()
     };
 
     let covered = restricted("scripts");
-    let unrestricted = temp.bento(&["run", "nested-script"]).output().unwrap();
+    let unrestricted =
+        under(&temp, &Permissions::unrestricted(), &["run", "--permission", "scripts/hello.mjs"])
+            .output()
+            .unwrap();
     let uncovered = restricted("data");
 
     for output in [&covered, &unrestricted] {
@@ -249,6 +271,35 @@ fn a_nested_script_is_readable_only_when_the_ceiling_allows_reading_it() {
     let message = stderr(&uncovered);
     assert!(message.contains("permission denied"), "{message}");
     assert!(message.contains("hello.mjs"), "{message}");
+}
+
+/// A restricted script hands its permissions to the processes it starts as their ceiling, so a
+/// `bento` it starts runs a script within them and refuses a flag that asks for more.
+#[test]
+fn a_bento_a_restricted_script_starts_stays_within_the_script_s_permissions() {
+    let temp = project();
+    let bento = env!("CARGO_BIN_EXE_bento");
+    temp.write(
+        "outer.mjs",
+        &format!(
+            "import {{ spawnSync }} from 'node:child_process';\n\
+             for (const flags of [[], ['--permission', '--allow-net']]) {{\n\
+               const run = ['run', ...flags, 'scripts/hello.mjs'];\n\
+               const child = spawnSync({bento:?}, run, {{ encoding: 'utf8' }});\n\
+               console.log(child.status, (child.stdout + child.stderr).trim());\n\
+             }}\n"
+        ),
+    );
+    let flags = ["--permission", "--allow-fs-read=.", "--allow-child-process"];
+
+    let output = temp.bento(&[&["run"], &flags[..], &["outer.mjs"]].concat()).output().unwrap();
+
+    succeeded(&output);
+    assert_eq!(
+        stdout(&output),
+        "0 hello from the nested script\n\
+         1 error: --allow-net asks for more than the inherited net permission: none\n"
+    );
 }
 
 /// Prints `GREETING` and `OTHER` as the script sees them.

@@ -6,7 +6,7 @@ license.workspace = true
 publish.workspace = true
 repository.workspace = true
 rust-version.workspace = true
-description = "The bento command: run scripts and project tasks, and install dependencies"
+description = "The bento command: run scripts and install dependencies"
 
 [lints]
 workspace = true
@@ -24,7 +24,6 @@ ariadne = "0.6.0"
 bento_host.workspace = true
 bento_package.workspace = true
 bento_runtime.workspace = true
-bento_task.workspace = true
 bento_workspace.workspace = true
 clap.workspace = true
 notify = "8.2.0"

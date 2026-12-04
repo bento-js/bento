@@ -28,7 +28,7 @@ bento run --permission --allow-language-model prompt.ts
 
 `--allow-language-model` allows the model and nothing else: no file, network, environment, or native-addon access. It takes no value. Without it, a restricted launch's `LanguageModel.availability()` resolves to `"unavailable"` and `LanguageModel.create()` rejects with a `NotAllowedError` DOMException before probing the native model. No interactive permission prompt appears. In a restricted launch, `process.permission.has("language-model")` reports whether the model is allowed.
 
-A nested Bento launch that a task starts treats the model like every other permission: without `--permission` it holds whatever its ceiling holds, and with `--permission` it has the model only when it passes `--allow-language-model`, which fails before running the guest when the ceiling does not allow the model. Native programs started by a trusted task retain the task's operating-system authority; Bento's permissions are not an OS sandbox.
+A launch under an inherited ceiling (`BENTO_PERMISSION_CEILING`), such as a `bento` that a restricted script starts, treats the model like every other permission: without `--permission` it holds whatever its ceiling holds, and with `--permission` it has the model only when it passes `--allow-language-model`, which fails before running the guest when the ceiling does not allow the model. Programs outside the `bento` process keep their own operating-system authority; Bento's permissions are not an OS sandbox.
 
 To build without the native dependency or new SDK requirement:
 

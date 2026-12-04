@@ -132,25 +132,21 @@ impl PermissionFlags {
         }))
     }
 
-    /// Node's warning for each file system flag given exactly one value, with a comma in it,
-    /// which names one path rather than a list of them. As in Node, the script a launch runs
-    /// counts as one more `--allow-fs-read` value, so `reads_entry` launches never warn for it.
-    pub(crate) fn comma_warnings(&self, reads_entry: bool) -> impl Iterator<Item = String> {
-        let warns = move |permission: Permission| match self.values(permission) {
-            [value] => value.contains(',') && !(reads_entry && permission == Permission::FsRead),
-            _ => false,
+    /// Node's warning when `--allow-fs-write` is given exactly one value with a comma in it,
+    /// which names one path rather than a list of them. Node never gives it for
+    /// `--allow-fs-read`, because the script a launch runs counts as one more value of that flag.
+    pub(crate) fn comma_warning(&self) -> Option<String> {
+        let [value] = self.allow_fs_write.as_slice() else {
+            return None;
         };
-        [Permission::FsRead, Permission::FsWrite]
-            .into_iter()
-            .filter(move |permission| warns(*permission))
-            .map(|permission| {
-                format!(
-                    "The {} CLI flag has changed. Passing a comma-separated list of paths is no \
-                     longer valid. Documentation can be found at \
-                     https://nodejs.org/api/permissions.html#file-system-permissions",
-                    permission.flag()
-                )
-            })
+        value.contains(',').then(|| {
+            format!(
+                "The {} CLI flag has changed. Passing a comma-separated list of paths is no \
+                 longer valid. Documentation can be found at \
+                 https://nodejs.org/api/permissions.html#file-system-permissions",
+                Permission::FsWrite.flag()
+            )
+        })
     }
 
     fn values(&self, flag: Permission) -> &[String] {
@@ -182,7 +178,7 @@ impl PermissionFlags {
 /// The error Node reports for a value flag of `bento run`'s options, in `arguments`, given as
 /// a separate word without a value after it: the command line ends, or the next word starts
 /// with `-`. Node reads such a word as an option even where clap would take it as the value
-/// (`-`) or report it as unknown (`-x`). The words after the target are the target's own.
+/// (`-`) or report it as unknown (`-x`). The words after the script are the script's own.
 pub(crate) fn missing_argument(arguments: &[OsString]) -> Option<PermissionError> {
     let mut words = arguments.iter().skip(1).skip_while(|word| *word != "run").skip(1);
     while let Some(word) = words.next() {
@@ -242,3 +238,6 @@ fn requested_flag(excess: &Excess) -> String {
         None => excess.permission.flag().to_owned(),
     }
 }
+
+#[cfg(test)]
+mod tests;

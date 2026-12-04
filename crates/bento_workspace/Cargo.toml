@@ -6,7 +6,7 @@ license.workspace = true
 publish.workspace = true
 repository.workspace = true
 rust-version.workspace = true
-description = "Project discovery, package.json model, launch targets, and environment files"
+description = "Project discovery, the package.json model, and environment files"
 
 [lints]
 workspace = true
