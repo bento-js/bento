@@ -2,7 +2,7 @@ use std::path::Path;
 
 use clap::{Args, Parser, Subcommand};
 
-use crate::grant_flags::GrantFlags;
+use crate::permission_flags::PermissionFlags;
 
 /// Run TypeScript and JavaScript applications.
 #[derive(Debug, Parser)]
@@ -29,7 +29,7 @@ pub(crate) struct RunArguments {
     #[arg(value_name = "SCRIPT", required = true, num_args = 1.., trailing_var_arg = true)]
     script_and_arguments: Vec<String>,
     #[command(flatten)]
-    pub grants: GrantFlags,
+    pub permissions: PermissionFlags,
 }
 
 impl RunArguments {

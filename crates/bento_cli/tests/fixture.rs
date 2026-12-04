@@ -8,7 +8,9 @@ use std::process::Command;
 use std::time::Duration;
 
 use bento_test_support::ports::{loopback, port_is_taken};
-use support::guest_book::{GuestBook, README_GRANTS, fixture_file, run_with_readme_grants};
+use support::guest_book::{
+    GuestBook, README_PERMISSIONS, fixture_file, run_with_readme_permissions,
+};
 use support::guest_book_page::{
     assert_development_assets, assert_guest_book_page, assert_production_assets, assert_signing,
     first_page,
@@ -69,8 +71,8 @@ fn a_frozen_install_adds_dependencies_and_dev_tools_and_keeps_the_lockfile() {
 #[test]
 fn server_ts_serves_the_guest_book_with_no_other_runtime_on_path() {
     let guest_book = seeded_guest_book();
-    let command =
-        guest_book.bento(&run_with_readme_grants(&["server.ts"]), &path_without_other_runtimes());
+    let command = guest_book
+        .bento(&run_with_readme_permissions(&["server.ts"]), &path_without_other_runtimes());
     let mut bento = serving(&guest_book, command, SERVER_PORT);
 
     let page = first_page(SERVER_PORT);
@@ -82,13 +84,13 @@ fn server_ts_serves_the_guest_book_with_no_other_runtime_on_path() {
     assert_eq!(interrupt(&mut bento, SERVER_PORT), Some(0), "{}", bento.stderr.text());
 }
 
-/// `bento run server.ts` with the README's grants, except that the grant of `kind` is
-/// `replacement`, or left out.
-fn server_ts_with<'a>(kind: &str, replacement: Option<&'a str>) -> Vec<&'a str> {
-    let grants = README_GRANTS
+/// `bento run server.ts` with the README's permissions, except that the flag beginning with
+/// `flag` is `replacement`, or left out.
+fn server_ts_with<'a>(flag: &str, replacement: Option<&'a str>) -> Vec<&'a str> {
+    let flags = README_PERMISSIONS
         .iter()
-        .filter_map(|grant| if grant.starts_with(kind) { replacement } else { Some(*grant) });
-    ["run"].into_iter().chain(grants).chain(["server.ts"]).collect()
+        .filter_map(|given| if given.starts_with(flag) { replacement } else { Some(*given) });
+    ["run"].into_iter().chain(flags).chain(["server.ts"]).collect()
 }
 
 /// Runs `arguments` in `guest_book`, expects startup to fail, and returns the report.
@@ -104,21 +106,21 @@ fn failed_startup(guest_book: &GuestBook, arguments: &[&str], port: u16) -> Stri
 }
 
 #[test]
-fn without_the_addon_grant_startup_is_a_permission_denial_naming_the_addon() {
+fn without_allow_addons_startup_is_a_permission_denial_before_any_addon_loads() {
     let guest_book = seeded_guest_book();
     let arguments = server_ts_with("--allow-addons", None);
 
     let report = failed_startup(&guest_book, &arguments, DENIED_ADDONS_PORT);
 
     assert!(report.contains("permission denied"), "{report}");
-    assert!(report.contains(".node"), "the denial does not name the addon: {report}");
+    assert!(report.contains("loading addons is disabled"), "{report}");
 }
 
 /// The asset pipeline looks for optional packages in every ancestor's `node_modules`.
 #[test]
 fn reading_only_the_project_denies_the_asset_pipeline_s_package_search() {
     let guest_book = seeded_guest_book();
-    let arguments = server_ts_with("--allow-read", Some("--allow-read=."));
+    let arguments = server_ts_with("--allow-fs-read", Some("--allow-fs-read=."));
 
     let report = failed_startup(&guest_book, &arguments, PROJECT_READS_PORT);
 
@@ -129,7 +131,7 @@ fn reading_only_the_project_denies_the_asset_pipeline_s_package_search() {
 #[test]
 fn the_stock_cli_cannot_resolve_the_embedding_host_s_module() {
     let guest_book = GuestBook::install();
-    let arguments = run_with_readme_grants(&["server.embedded.ts"]);
+    let arguments = run_with_readme_permissions(&["server.embedded.ts"]);
 
     let report = failed_startup(&guest_book, &arguments, EMBEDDED_PORT);
 
@@ -143,7 +145,8 @@ fn the_stock_cli_cannot_resolve_the_embedding_host_s_module() {
 fn watching_server_ts_restarts_the_server_when_its_source_changes() {
     let guest_book = GuestBook::install();
     guest_book.migrate(DATABASE);
-    let command = guest_book.bento(&run_with_readme_grants(&["--watch", "server.ts"]), SYSTEM_PATH);
+    let command =
+        guest_book.bento(&run_with_readme_permissions(&["--watch", "server.ts"]), SYSTEM_PATH);
     let mut bento = serving(&guest_book, command, WATCH_PORT);
     let page = first_page(WATCH_PORT);
     assert_guest_book_page(&page, &[]);
@@ -166,7 +169,7 @@ fn watching_server_ts_serves_on_the_env_port_from_the_development_file_s_databas
     guest_book.write(".env.development", "DATABASE_URL=db/development.db\n");
     guest_book.migrate("db/development.db");
     guest_book.add_entry("db/development.db", "Development visitor", "From the mode file");
-    let arguments = run_with_readme_grants(&["--watch", "server.ts"]);
+    let arguments = run_with_readme_permissions(&["--watch", "server.ts"]);
     let mut bento = Background::spawn(guest_book.bento(&arguments, SYSTEM_PATH));
 
     let page = first_page(ENVIRONMENT_FILE_PORT);

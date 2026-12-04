@@ -3,10 +3,10 @@ _.path = ["{{config_root}}/node_modules/.bin"]
 
 [tasks.dev]
 depends = ["db:migrate"]
-run = "bento run --allow-read --allow-write=./db --allow-net --allow-env=PORT,DATABASE_URL,NODE_ENV --allow-addons=./node_modules --watch server.ts"
+run = "bento run --watch server.ts"
 
 [tasks.start]
-run = "bento run --allow-read --allow-write=./db --allow-net --allow-env=PORT,DATABASE_URL,NODE_ENV --allow-addons=./node_modules server.ts"
+run = "bento run server.ts"
 
 [tasks.test]
 run = "NODE_ENV=test remix test"

@@ -200,6 +200,45 @@ fn a_malformed_bento_env_file_keys_is_an_ordinary_inherited_variable() {
 }
 
 #[test]
+fn prepared_values_keep_file_values_an_inherited_value_overrides() {
+    let temp = TempProject::new();
+    temp.write(".env", "DATABASE_URL=base\nPORT=3000\n");
+    temp.write(".env.local", "DATABASE_URL=local\n");
+
+    let environment =
+        load(&temp, &[("DATABASE_URL", "exported"), ("HOME", "/home/me")], LaunchKind::Run);
+
+    assert_eq!(get(&environment, "DATABASE_URL"), Some("exported"));
+    assert_eq!(
+        environment.prepared_values(),
+        &vars(&[("DATABASE_URL", "local"), ("PORT", "3000")])
+    );
+}
+
+#[test]
+fn prepared_values_include_the_watch_default_mode_but_never_an_inherited_one() {
+    let temp = TempProject::new();
+
+    let watch = load(&temp, &[], LaunchKind::Watch);
+    let exported = load(&temp, &[("NODE_ENV", "production")], LaunchKind::Watch);
+    let plain = load(&temp, &[], LaunchKind::Run);
+
+    assert_eq!(watch.prepared_values(), &vars(&[("NODE_ENV", "development")]));
+    assert!(exported.prepared_values().is_empty());
+    assert!(plain.prepared_values().is_empty());
+}
+
+#[test]
+fn a_file_value_for_node_env_replaces_the_prepared_watch_default() {
+    let temp = TempProject::new();
+    temp.write(".env.local", "NODE_ENV=staging\n");
+
+    let environment = load(&temp, &[], LaunchKind::Watch);
+
+    assert_eq!(environment.prepared_values(), &vars(&[("NODE_ENV", "staging")]));
+}
+
+#[test]
 fn loading_never_mutates_the_process_environment() {
     let temp = TempProject::new();
     let name = format!("BENTO_WORKSPACE_PROBE_{}", std::process::id());

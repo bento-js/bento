@@ -22,7 +22,7 @@ fn environment_files_reach_the_script_in_precedence_order() {
     temp.write(".env.local", "C=local\nD=local\n");
 
     let output = temp
-        .bento(&["run", "--allow-read=.", "--allow-env=A,B,C,D", "show.mjs"])
+        .bento(&["run", "show.mjs"])
         .env("NODE_ENV", "test")
         .env("D", "exported")
         .output()
@@ -37,7 +37,7 @@ fn a_malformed_environment_file_stops_the_launch_without_showing_the_value() {
     let temp = showing_project();
     temp.write(".env", "PORT=3000\nSECRET=\"hunter2\n");
 
-    let output = temp.bento(&["run", "--allow-read=.", "show.mjs"]).output().unwrap();
+    let output = temp.bento(&["run", "show.mjs"]).output().unwrap();
 
     assert_eq!(output.status.code(), Some(1));
     let message = stderr(&output);
@@ -50,11 +50,9 @@ fn a_malformed_environment_file_stops_the_launch_without_showing_the_value() {
 fn a_variable_that_is_not_utf8_is_reported_by_name() {
     let temp = showing_project();
 
-    let output = temp
-        .bento(&["run", "--allow-read=.", "show.mjs"])
-        .env("LATIN1", OsStr::from_bytes(b"caf\xe9"))
-        .output()
-        .unwrap();
+    let output =
+        temp.bento(&["run", "show.mjs"]).env("LATIN1", OsStr::from_bytes(b"caf\xe9")).output();
+    let output = output.unwrap();
 
     assert_eq!(output.status.code(), Some(1));
     assert!(stderr(&output).contains("`LATIN1`"), "{}", stderr(&output));

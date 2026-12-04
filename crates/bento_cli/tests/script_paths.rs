@@ -4,7 +4,7 @@ use std::process::Output;
 
 use serde_json::json;
 
-use bento_host::Grants;
+use bento_host::{CEILING_ENV, PermissionSet, Permissions};
 use support::{SYSTEM_PATH, TempProject, stderr, stdout};
 
 /// A project that declares `dev` and `build` both in the top-level `tasks` field earlier
@@ -30,7 +30,7 @@ fn a_script_path_never_names_a_task_a_package_script_or_a_shell_command() {
     let temp = project_declaring_commands();
 
     for script in ["dev", "touch shell-ran"] {
-        let output = temp.bento(&["run", "--allow-read=.", script]).output().unwrap();
+        let output = temp.bento(&["run", script]).output().unwrap();
 
         assert_no_script_file(&temp, script, &output);
     }
@@ -43,7 +43,7 @@ fn a_file_named_like_a_task_runs_as_the_script() {
     let temp = project_declaring_commands();
     temp.write("build", "console.log('the build file ran');\n");
 
-    let output = temp.bento(&["run", "--allow-read=.", "build"]).output().unwrap();
+    let output = temp.bento(&["run", "build"]).output().unwrap();
 
     assert!(output.status.success(), "{}", stderr(&output));
     assert_eq!(stdout(&output), "the build file ran\n");
@@ -57,7 +57,7 @@ fn a_missing_file_or_a_directory_is_reported_before_environment_files_load() {
     temp.write("app/.keep", "");
 
     for script in ["missing.mjs", "app"] {
-        let output = temp.bento(&["run", "--allow-read=.", script]).output().unwrap();
+        let output = temp.bento(&["run", script]).output().unwrap();
 
         assert_no_script_file(&temp, script, &output);
     }
@@ -67,7 +67,7 @@ fn a_missing_file_or_a_directory_is_reported_before_environment_files_load() {
 fn watch_takes_a_script_path_too() {
     let temp = project_declaring_commands();
 
-    let output = temp.bento(&["run", "--watch", "--allow-read=.", "dev"]).output().unwrap();
+    let output = temp.bento(&["run", "--watch", "dev"]).output().unwrap();
 
     assert_no_script_file(&temp, "dev", &output);
     assert!(!temp.exists("ran.log"));
@@ -77,7 +77,7 @@ fn watch_takes_a_script_path_too() {
 fn usage_errors_exit_with_status_1_and_help_with_0() {
     let temp = TempProject::new(json!({}));
 
-    let missing_script = temp.bento(&["run", "--allow-read"]).output().unwrap();
+    let missing_script = temp.bento(&["run", "--permission"]).output().unwrap();
     let help = temp.bento(&["run", "--help"]).output().unwrap();
 
     assert_eq!(missing_script.status.code(), Some(1));
@@ -119,7 +119,7 @@ fn a_script_runs_in_bento_without_trying_another_runtime() {
 
     for script in ["./server.mjs", "server.mjs"] {
         let output = temp
-            .bento(&["run", "--allow-read=.", script, "--port", "3000"])
+            .bento(&["run", script, "--port", "3000"])
             .env("PATH", &search_path)
             .output()
             .unwrap();
@@ -131,13 +131,13 @@ fn a_script_runs_in_bento_without_trying_another_runtime() {
 }
 
 #[test]
-fn script_grants_are_validated_before_the_script_runs() {
+fn script_permissions_are_validated_before_the_script_runs() {
     let (temp, _) = script_project();
-    let ceiling = Grants::none().to_ceiling_value().unwrap();
+    let ceiling = Permissions::restricted(PermissionSet::default()).to_ceiling_value().unwrap();
 
     let output = temp
-        .bento(&["run", "--allow-net", "./server.mjs"])
-        .env("BENTO_GRANT_CEILING", ceiling)
+        .bento(&["run", "--permission", "--allow-net", "./server.mjs"])
+        .env(CEILING_ENV, ceiling)
         .output()
         .unwrap();
 
@@ -146,23 +146,29 @@ fn script_grants_are_validated_before_the_script_runs() {
     assert!(stdout(&output).is_empty(), "{}", stdout(&output));
 }
 
-/// Neither the script nor `package.json` is looked at before the grant flags and the inherited
-/// ceiling are known to be valid, so their errors are reported even when both are broken too.
+/// Neither the script nor `package.json` is looked at before the permission flags and the
+/// inherited ceiling are known to be valid, so their errors are reported even when both are
+/// broken too.
 #[test]
-fn grant_flags_and_the_ceiling_are_checked_before_the_script_and_package_json() {
+fn permission_flags_and_the_ceiling_are_checked_before_the_script_and_package_json() {
     let temp = TempProject::new(json!({}));
     temp.write("package.json", "{ not json");
-    let none = Grants::none().to_ceiling_value().unwrap();
+    let none = Permissions::restricted(PermissionSet::default()).to_ceiling_value().unwrap();
     let cases = [
-        (&["run", "missing.mjs"][..], Some("not a policy"), "BENTO_GRANT_CEILING"),
-        (&["run", "--allow-net", "missing.mjs"][..], Some(none.as_str()), "--allow-net"),
-        (&["run", "--allow-net=localhost/path", "missing.mjs"][..], None, "--allow-net"),
+        (&["run", "missing.mjs"][..], Some("not permissions"), CEILING_ENV),
+        (
+            &["run", "--permission", "--allow-net", "missing.mjs"][..],
+            Some(none.as_str()),
+            "--allow-net",
+        ),
+        (&["run", "--allow-net", "missing.mjs"][..], None, "--permission is required"),
+        (&["run", "--permission", "--allow-env=A=B", "missing.mjs"][..], None, "--allow-env"),
     ];
 
     for (arguments, ceiling, named) in cases {
         let mut command = temp.bento(arguments);
         if let Some(ceiling) = ceiling {
-            command.env("BENTO_GRANT_CEILING", ceiling);
+            command.env(CEILING_ENV, ceiling);
         }
 
         let output = command.output().unwrap();
