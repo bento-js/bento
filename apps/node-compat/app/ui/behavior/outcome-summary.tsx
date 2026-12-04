@@ -7,7 +7,19 @@ import { Count, dataTableStyle, TableRegion } from "#app/ui/table.tsx";
 import type { RunReport, RunSummary } from "../../../lib/model.ts";
 
 export interface OutcomeSummaryProps {
-    summary: RunSummary;
+    summary: Pick<
+        RunSummary,
+        | "selected"
+        | "recorded"
+        | "passed"
+        | "failed"
+        | "timeout"
+        | "crashed"
+        | "unsupported"
+        | "skipped"
+        | "notRun"
+        | "baselineFailed"
+    >;
     action: string;
 }
 
