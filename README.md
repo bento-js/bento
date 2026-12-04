@@ -132,7 +132,7 @@ Work in this repository follows [Workbench](https://github.com/markmals/workbenc
 ```sh
 mise run setup    # one-time bootstrap after a clone: dependencies, work tracker, git hooks
 mise run status   # which phase the current work is in, and what comes next
-mise run check    # formatting, lint, types, tests, record validation, crate policy, and the site build
+mise run check    # formatting, lint, types, tests, record validation, crate policy, the dashboard's check, and the site build
 mise run fmt      # format in place: dprint, Oxfmt, rustfmt
 mise run rust     # rustfmt, clippy and rustdoc with warnings denied, and every crate's tests (macOS arm64)
 mise run package  # build the default CLI's release archive into artifacts/ (`-- backend-free` for the other)
