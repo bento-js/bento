@@ -18,6 +18,16 @@ export function Viewer(handle: Handle<{ snapshotUrl: string }>) {
     handle.queueTask(async () => {
         let { signal } = handle;
         window.addEventListener("hashchange", navigate, { signal });
+        document.addEventListener(
+            "click",
+            event => {
+                let anchor = event.target instanceof Element ? event.target.closest("a") : null;
+                if (anchor?.getAttribute("href") !== "#main") return;
+                event.preventDefault();
+                document.getElementById("main")?.focus();
+            },
+            { signal },
+        );
         // Native GET forms would put their fields in the page query and lose the hash route.
         document.addEventListener(
             "submit",

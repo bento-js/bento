@@ -146,4 +146,4 @@ The [local compatibility dashboard](../apps/node-compat/README.md) keeps upstrea
 
 Runs preserve the test selection, runtime identities, raw failures, and incomplete outcomes in SQLite. A passing export-presence check is not behavioral compatibility, and a filtered test run does not measure the entire Node surface.
 
-The [public dashboard](https://bento-js.github.io/bento/compat/) publishes a static snapshot of these results. It retains module and test-level outcomes, filters, and history while withholding raw output and local paths. The displayed measurement time identifies the tested build; the site does not run tests when you visit it.
+The [production dashboard](https://bento-js.github.io/bento/compat/) publishes a static snapshot of these results. It retains module and test-level outcomes, filters, and history while withholding raw output and local paths. The displayed measurement time identifies the tested build; the site does not run tests when you visit it.

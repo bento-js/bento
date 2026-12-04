@@ -17,7 +17,7 @@ let sidebar = generateSidebar();
 // asset URL resolves against the domain root and the deployed site loads blank.
 let base = process.env.DOCS_BASE ?? "/";
 
-// The VoidZero header hardcodes its home link to "/", which escapes a subpath base.
+// The theme's raw home link and mobile targets bypass VitePress's link settings.
 let baseAwareVoidZeroHeader = {
     name: "base-aware-voidzero-header",
     enforce: "pre" as const,
@@ -34,6 +34,10 @@ let baseAwareVoidZeroHeader = {
             .replace(
                 '<a href="/" class="flex flex-col items-start justify-center -mx-2 px-2">',
                 '<a :href="withBase(\'/\')" class="flex flex-col items-start justify-center -mx-2 px-2">',
+            )
+            .replace(
+                ":target=\"isExternalLink(navItem.link) ? '_blank' : undefined\"",
+                ":target=\"navItem.target ?? (isExternalLink(navItem.link) ? '_blank' : undefined)\"",
             );
     },
 };
@@ -85,7 +89,7 @@ let config = defineConfig<BentoThemeConfig>({
         nav: [
             { text: "Vision", link: "/VISION" },
             { text: "Architecture", link: "/ARCHITECTURE" },
-            { text: "Compatibility", link: "https://bento-js.github.io/bento/compat/" },
+            { text: "Compatibility", link: "/compat/", target: "_self" },
             {
                 text: "Decisions",
                 link: sidebar.firstDecisionLink ?? "/decisions/README",
