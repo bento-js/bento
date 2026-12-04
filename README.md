@@ -129,12 +129,13 @@ Work in this repository follows [Workbench](https://github.com/markmals/workbenc
 [mise](https://mise.jdx.dev) owns the toolchains and every task; `mise.toml` pins Workbench, Node, pnpm, and the Rust channel that `rust-toolchain.toml` also names. [hk](https://hk.jdx.dev) owns the git hooks, [Beads](https://github.com/gastownhall/beads) (`bd`) holds the work graph, and [Knope](https://knope.tech) turns each pull request's change file into the changelog.
 
 ```sh
-mise run setup    # one-time bootstrap after a clone: dependencies, work tracker, git hooks
-mise run status   # which phase the current work is in, and what comes next
-mise run check    # formatting, lint, types, tests, record validation, crate policy, the dashboard's check, and the site build
-mise run fmt      # format in place: dprint, Oxfmt, rustfmt
-mise run rust     # rustfmt, clippy and rustdoc with warnings denied, and every crate's tests (macOS arm64)
-mise run package  # build the default CLI's release archive into artifacts/ (`-- backend-free` for the other)
+./scripts/bootstrap  # once after a clone: mise, the pinned tools, `mise run setup` (dependencies, work tracker, git hooks), then a machine check
+mise run doctor      # check this machine and its agent shells again
+mise run status      # which phase the current work is in, and what comes next
+mise run check       # formatting, lint, types, tests, record validation, crate policy, the dashboard's check, and the site build
+mise run fmt         # format in place: dprint, Oxfmt, rustfmt
+mise run rust        # rustfmt, clippy and rustdoc with warnings denied, and every crate's tests (macOS arm64)
+mise run package     # build the default CLI's release archive into artifacts/ (`-- backend-free` for the other)
 ```
 
 Knope turns the change files merged to `main` into one open release pull request. Merging it builds both macOS archives and publishes them as a GitHub release tagged `v<version>`.
