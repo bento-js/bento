@@ -11,7 +11,7 @@ lockfile = true
 lockfile_platforms = ["macos-arm64", "linux-x64"]
 
 [tools]
-"github:markmals/workbench" = "3.0.1"
+"github:markmals/workbench" = "3.1.0"
 # hk's version must match the `amends`/`import` URLs in hk.pkl — bump both together.
 hk = "2.8.1"
 gh = "2.103.2"
