@@ -9,6 +9,8 @@ title: Installing Dependencies
 
 `bento install` installs a project's `dependencies` and `devDependencies` by running the project's declared pnpm toolchain in the project root. Bento does not implement a second package manager or lockfile writer: pnpm reads and writes `pnpm-lock.yaml`, including the document that pins pnpm's own version, and applies `pnpm-workspace.yaml`.
 
+[`bento_package`](../crates/bento_package/src/lib.rs) implements the command. [Proposal 0001](../proposals/0001-embeddable-typescript-runtime.md) records how it was introduced.
+
 Installing is a separate step from running. `bento run` never installs packages, resolves new versions, or downloads modules.
 
 ## How to use it

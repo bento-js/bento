@@ -9,6 +9,8 @@ title: Node Compatibility
 
 Bento executes installed JavaScript applications in-process using V8 and Deno-derived Node and Web compatibility. The milestone targets the locked Remix 3 guest-book dependency graph, not every Node 26 API or arbitrary npm package.
 
+[`bento_runtime`](../crates/bento_runtime/src/lib.rs) implements the Node and Web surface, and [`permissions.rs`](../crates/bento_runtime/src/permissions.rs) with the scripts in [`permission/`](../crates/bento_runtime/src/permission) applies Node's permission model to it. [Proposal 0001](../proposals/0001-embeddable-typescript-runtime.md) and [proposal 0003](../proposals/0003-node-permission-model.md) record how this behavior was introduced.
+
 The exercised Node surface includes `node:path`, `node:fs`, `node:fs/promises`, `node:sqlite`, and streaming `node:http` servers. SQLite supports migrations, parameterized statements, persistent databases, and explicit connection cleanup. Servers support `close()` and `closeAllConnections()`.
 
 Available globals include `process.argv`, instance-local `process.cwd()` and `process.env`, `Buffer`, `import.meta.dirname` and `import.meta.filename`, `createRequire`, microtasks, structured cloning, abort controllers, `AsyncLocalStorage`, Fetch requests and responses, form data, and readable streams.

@@ -9,6 +9,8 @@ title: Tasks and Environment
 
 `bento run <name>` runs a task declared in the top-level `tasks` field of your project's `package.json`, after the tasks it depends on. Before Bento starts a task or a script, it loads the project's `.env` files into that launch's environment. Both features read the files your project already has; nothing needs converting to a Bento-specific format.
 
+[`bento_task`](../crates/bento_task/src/lib.rs) plans and runs tasks, and [`bento_workspace`](../crates/bento_workspace/src/lib.rs) finds the project and loads its `.env` files. [Proposal 0001](../proposals/0001-embeddable-typescript-runtime.md), [proposal 0002](../proposals/0002-web-prompt-api.md), and [proposal 0003](../proposals/0003-node-permission-model.md) record how this behavior was introduced.
+
 A launch without permission flags is unrestricted, as in Node, so running code you do not trust requires `--permission`. For a task, `--permission` and the `--allow-*` flags restrict the `bento` launches its commands start, never the commands themselves. [Running with Bento](running-with-bento.md#control-what-code-may-do) lists the flags; this guide covers what they do to the environment and to nested launches.
 
 For a task, Bento finds the project by looking for the nearest `package.json` in the current directory or one of its parents. For a script, it starts from the script's own directory instead. The directory holding that `package.json` is the project root: tasks run there, and `.env` files and `node_modules/.bin` are read from there. If no `package.json` is found, Bento reports an error.

@@ -9,6 +9,8 @@ title: Embedding Bento
 
 Bento executes installed JavaScript and TypeScript applications inside the Rust host process. Each instance owns a V8 isolate, execution thread, permissions, environment, host-module registrations, and runtime resources. The shared V8 platform is initialized once; the runtime itself never spawns Node, Deno, Bun, or a Bento CLI subprocess to execute the application.
 
+[`bento_runtime`](../crates/bento_runtime/src/lib.rs) declares the embedding API, including `RuntimeConfig`, and [`bento_host`](../crates/bento_host/src/permissions.rs) declares `Permissions`. [Proposal 0001](../proposals/0001-embeddable-typescript-runtime.md), [proposal 0002](../proposals/0002-web-prompt-api.md), and [proposal 0003](../proposals/0003-node-permission-model.md) record how this API was introduced.
+
 Construct `RuntimeConfig` before calling `start`. `project_root` identifies the application's package and compiler configuration; `cwd` supplies guest `process.cwd()`. `argv` supplies arguments after the entry path. Prepare dependencies before launching; execution never downloads missing packages. The permissions are a required choice: `bento run` without permission flags is unrestricted, as `node` is, and running untrusted code with it requires `--permission`, while a library host states restricted or unrestricted for every instance, as [Permissions and environment](#permissions-and-environment) describes.
 
 ```rust

@@ -9,6 +9,8 @@ title: Running with Bento
 
 The `bento` command runs your project. `bento run` starts a JavaScript, TypeScript, JSX, or TSX source file, or a task declared in the top-level `tasks` field of `package.json`. `bento install` installs the project's dependencies through its declared pnpm toolchain.
 
+[`crates/bento_cli/src/arguments.rs`](../crates/bento_cli/src/arguments.rs) defines the commands and their options, and [`permission_flags.rs`](../crates/bento_cli/src/permission_flags.rs) the permission flags. [Proposal 0001](../proposals/0001-embeddable-typescript-runtime.md), [proposal 0002](../proposals/0002-web-prompt-api.md), and [proposal 0003](../proposals/0003-node-permission-model.md) record how they were introduced.
+
 A `bento run` command without permission flags is unrestricted, as `node` is: the code it runs can do anything your user can. Running code you do not trust requires `--permission`, which restricts the launch to what its `--allow-*` flags allow. [Control what code may do](#control-what-code-may-do) lists the flags.
 
 ```text

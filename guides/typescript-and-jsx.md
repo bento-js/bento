@@ -9,6 +9,8 @@ title: TypeScript and JSX
 
 Bento runs TypeScript, TSX, and JSX source files directly. Before a module is evaluated, Bento removes type syntax and compiles JSX natively with Oxc, inside the Bento process, using the execution-relevant settings from the project's `tsconfig.json`. There is no build step, no emitted `.js` files, and no `--import remix/node-tsx` loader.
 
+[`bento_compiler`](../crates/bento_compiler/src/lib.rs) performs the transform, and [`settings.rs`](../crates/bento_compiler/src/settings.rs) lists the `tsconfig.json` options it reads. [Proposal 0001](../proposals/0001-embeddable-typescript-runtime.md) records how this behavior was introduced.
+
 Transforming is not type checking. Bento never reports type errors: a file with a type error that is still valid syntax runs, and the mistake surfaces only when the type checker runs. Keep the project's type checker as a task (for example `"typecheck": "tsc --noEmit"` in `package.json#tasks`) and run it with `bento run typecheck`.
 
 Every transformed module carries a source map, so stack traces and error locations point at the original line and column of the TypeScript or TSX source rather than at generated JavaScript.

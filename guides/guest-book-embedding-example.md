@@ -9,6 +9,8 @@ title: Guest Book Embedding Example
 
 `bento-guestbook-host` is a small Rust application that runs the Remix 3 guest book inside its own process. It is the worked example for embedding Bento: the same runtime, module loader, TypeScript transform, and Node compatibility that the `bento` command uses, driven from Rust instead of from a command line.
 
+The host's source is [`examples/guestbook-host`](../examples/guestbook-host/src/lib.rs). [Proposal 0001](../proposals/0001-embeddable-typescript-runtime.md) and [proposal 0003](../proposals/0003-node-permission-model.md) record how it was introduced.
+
 Where `bento run` without permission flags runs code unrestricted, and untrusted code needs `--permission`, a Rust host must choose for every instance it creates. This host runs the guest book restricted. The example demonstrates four embedding features through one application:
 
 - **A host module.** The host registers `host:guestbook` for its runtime instance before loading the application. The guest book's embedded entrypoint, `server.embedded.ts`, imports it and awaits `list()` and `append({ name, message })`. The module is ordinary embedding API: a name, and asynchronous Rust functions that take and return JSON values. Nothing in the runtime knows what a guest book is.
