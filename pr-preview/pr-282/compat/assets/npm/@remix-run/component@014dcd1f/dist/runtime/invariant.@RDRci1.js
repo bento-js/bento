@@ -1,1 +1,0 @@
-export function invariant(e,t){let n=`Framework invariant`;if(!e)throw Error(t?`${n}: ${t}`:n)}

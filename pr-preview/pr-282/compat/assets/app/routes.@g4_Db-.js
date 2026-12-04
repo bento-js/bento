@@ -1,2 +1,0 @@
-import { createRoutes as t } from "/bento/pr-preview/pr-282/compat/assets/npm/.pnpm/%40remix-run%2Bfetch-router%401.0.1/node_modules/%40remix-run/fetch-router/dist/lib/route-map.js";
-import { createGetRoute as e } from "/bento/pr-preview/pr-282/compat/assets/npm/.pnpm/%40remix-run%2Bfetch-router%401.0.1/node_modules/%40remix-run/fetch-router/dist/lib/route-helpers/method.js";export let routes=t({assets:e(`/assets/*path`),home:e(`/`),inventory:e(`/inventory`),compare:e(`/compare`),runs:{index:e(`/runs`),show:e(`/runs/:runId`),test:e(`/runs/:runId/test`)}});
