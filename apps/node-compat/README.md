@@ -67,7 +67,7 @@ mise run dev
 mise run check
 ```
 
-The root `mise run check` also checks this app. Tests use the fixture's `remix/test`; formatting, linting, and types use Oxfmt, Oxlint, and TypeScript. No Rust crate changes are required.
+The root `mise run check` also checks this app. Tests use the fixture's `remix/test`; formatting, linting, and types use Oxfmt, Oxlint, and tsrs. No Rust crate changes are required.
 
 ## Publish to GitHub Pages
 

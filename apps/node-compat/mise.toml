@@ -34,13 +34,13 @@ env = { NODE_ENV = "test" }
 run = "remix test"
 
 [tasks.typecheck]
-run = "tsc"
+run = "tsrs"
 
 [tasks.fmt]
 run = "oxfmt"
 
 [tasks.check]
-run = ["oxfmt --check", "oxlint --disable-nested-config --deny-warnings", "tsc", "remix test"]
+run = ["oxfmt --check", "oxlint --disable-nested-config --deny-warnings", "tsrs", "remix test"]
 
 [tasks."site:snapshot"]
 description = "Export measured runs to the privacy-checked public snapshot"
