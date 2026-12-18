@@ -336,7 +336,7 @@ The resulting system is not merely another JavaScript CLI. It is a common execut
 - [Deno architecture](https://github.com/denoland/deno/blob/main/doc/architecture.md)
 - [Deno's Cloudflare announcement](https://deno.com/blog/cloudflare)
 - [`v8x`](https://github.com/denoland/v8x)
-- [`tsrs`](https://github.com/maschwenk/tsrs)
+- [`tsrs`](https://github.com/oxc-project/tsrs)
 - [Oxc](https://oxc.rs/)
 - [Rolldown](https://rolldown.rs/)
 - [Vite+](https://viteplus.dev/)
