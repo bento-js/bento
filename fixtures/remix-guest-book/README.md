@@ -39,7 +39,7 @@ node --run fmt          # format with Oxfmt
 node --run lint         # lint with Oxlint
 node --run check        # check formatting, linting, and typechecking
 node --run check:fix    # format, lint, and typecheck
-node --run typecheck    # tsc
+node --run typecheck    # tsrs
 ```
 
 `npx remix doctor` checks that every route map has its controller, and `npx remix routes` prints the route tree with each owner.
@@ -58,7 +58,7 @@ mise run check        # check formatting, linting, and typechecking
 - `bento install --frozen-lockfile` installs `dependencies` and `devDependencies` exactly as `pnpm-lock.yaml` locks them, with the pnpm 12 toolchain that `devEngines` declares, and leaves the lockfile unchanged. pnpm and Node must be on `PATH` to install.
 - `mise run dev` runs the `db:migrate` task, then `bento run --watch server.ts`. Watch mode sets `NODE_ENV=development` unless the environment or `.env` already sets it, so assets keep their source paths and come with source maps. Editing a module the server imports, such as `app/actions/guest-book/page.tsx`, or a browser module under `app/actions/public/` restarts the server, and the next request shows the change. Saving an entry writes the database, which never restarts the server, and entries survive restarts. A syntax error is reported at its line, and the server stays down until you fix it.
 - `mise run start` runs `bento run server.ts`. Anything other than `NODE_ENV=development` serves minified assets under fingerprinted URLs, as `node --run start` does. Create the database first with `mise run db:migrate`, or let `dev` do it.
-- `mise run test`, `fmt`, `lint`, `typecheck`, `check:fix`, and the `db:*` tasks run the same package tools as the Node scripts above. `check` runs `oxfmt --check`, `oxlint`, and `tsc` in order and stops at the first that fails; `check:fix` runs `oxfmt`, `oxlint --fix`, and `tsc` in order.
+- `mise run test`, `fmt`, `lint`, `typecheck`, `check:fix`, and the `db:*` tasks run the same package tools as the Node scripts above. `check` runs `oxfmt --check`, `oxlint`, and `tsrs` in order and stops at the first that fails; `check:fix` runs `oxfmt`, `oxlint --fix`, and `tsrs` in order.
 
 Mise is this project's choice, not Bento's: Bento reads no task configuration, and any task runner, or the commands typed by hand, works the same way:
 
@@ -95,7 +95,7 @@ bento run --permission --allow-fs-read='*' --allow-fs-write=./db --allow-net --a
 
 With only `--allow-fs-read=.`, the asset pipeline's search outside the project is denied and the server does not start. Without `--allow-addons`, startup fails with `ERR_DLOPEN_DISABLED` before any native code loads. A `DATABASE_URL` outside `./db` needs its own `--allow-fs-write`. Values from `.env` files stay visible without `--allow-env`; the flag keeps the ones you export. Native addons run as native code in the Bento process, outside the reach of every other permission, so allow them only for dependencies you trust.
 
-Permissions restrict the code `bento` runs, not the commands around it. Package tools such as `remix db migrate`, `oxfmt`, `oxlint`, and `tsc` run from `node_modules/.bin` under Node, as they do with `node --run`, so the tasks that run them need Node on `PATH` but no permission flags. `mise.toml` puts `node_modules/.bin` on their `PATH`.
+Permissions restrict the code `bento` runs, not the commands around it. Package tools such as `remix db migrate`, `oxfmt`, `oxlint`, and `tsrs` run from `node_modules/.bin` under Node, as they do with `node --run`, so the tasks that run them need Node on `PATH` but no permission flags. `mise.toml` puts `node_modules/.bin` on their `PATH`.
 
 Under Bento, `server.ts` stores entries with `node:sqlite` through `remix/data-table/sqlite`, the same as under Node. A Rust application embedding Bento runs `server.embedded.ts` instead: it serves the same router, but the embedding host owns the storage and exposes it through a private `host:guestbook` module, so this entrypoint never opens a SQLite file. The stock `bento` CLI does not provide that module, so `bento run server.embedded.ts` fails to resolve it.
 
