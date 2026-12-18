@@ -37,7 +37,7 @@ hugo = "0.170.0"
 rust = { version = "1.99.0", profile = "minimal", components = "clippy,rustfmt" }
 
 [env]
-# Locally installed CLIs — oxfmt, oxlint, tsrs, tsc, vitest — without a `pnpm exec`
+# Locally installed CLIs — oxfmt, oxlint, tsrs, vitest — without a `pnpm exec`
 # prefix. They are devDependencies, never global installs.
 _.path = ["{{config_root}}/node_modules/.bin"]
 # Cargo turns colour off when it is not writing to a terminal, which hides it from
@@ -138,12 +138,12 @@ description = "Lint with Oxlint (type-aware) and apply safe fixes"
 run = "oxlint --disable-nested-config --fix"
 
 [tasks.typecheck]
-description = "Typecheck with tsrs (the Rust port of tsc 7), and the Prompt API example with tsc"
+description = "Typecheck with tsrs (the Rust port of TypeScript 7.1)"
 # Three projects, because they hold their sources to different rules: `tools/*.ts` is run
 # by `node --test` through type stripping and so must stay erasable, the root project is
-# the benchmark harness, and the Prompt API example is checked with the real TypeScript
-# compiler because that is what a consumer of `prompt.d.ts` runs.
-run = ["tsrs", "tsrs -p tools/tsconfig.json", "tsc --project examples/prompt-api/tsconfig.json"]
+# the benchmark harness, and the Prompt API example checks `prompt.d.ts` the way a
+# consumer's project would.
+run = ["tsrs", "tsrs -p tools/tsconfig.json", "tsrs -p examples/prompt-api/tsconfig.json"]
 
 [tasks."deps:install"]
 description = "Install npm dependencies with the pinned pnpm"

@@ -57,7 +57,7 @@ fn interrupt(bento: &mut Background, port: u16) -> Option<i32> {
 fn a_frozen_install_adds_dependencies_and_dev_tools_and_keeps_the_lockfile() {
     let guest_book = GuestBook::install();
 
-    for installed in ["node_modules/remix", "node_modules/.bin/oxfmt", "node_modules/.bin/tsc"] {
+    for installed in ["node_modules/remix", "node_modules/.bin/oxfmt", "node_modules/.bin/tsrs"] {
         assert!(guest_book.path(installed).exists(), "{installed} is missing");
     }
     assert_eq!(guest_book.read("pnpm-lock.yaml"), fixture_file("pnpm-lock.yaml"));

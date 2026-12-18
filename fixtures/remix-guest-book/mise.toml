@@ -18,14 +18,14 @@ run = "oxfmt"
 run = "oxlint --fix"
 
 [tasks.typecheck]
-run = "tsc"
+run = "tsrs"
 
 [tasks.check]
-run = ["oxfmt --check", "oxlint", "tsc"]
+run = ["oxfmt --check", "oxlint", "tsrs"]
 
 # Sequential rather than parallel `depends`: oxfmt and oxlint --fix rewrite the same files.
 [tasks."check:fix"]
-run = ["oxfmt", "oxlint --fix", "tsc"]
+run = ["oxfmt", "oxlint --fix", "tsrs"]
 
 [tasks."db:migrate"]
 run = "remix db migrate"

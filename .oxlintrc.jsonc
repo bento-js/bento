@@ -11,7 +11,7 @@
         "target/**"
     ],
     "options": {
-        // Type-aware rules run through oxlint-tsgolint (a devDependency).
+        // Type-aware rules run through tsrs-lint, which Oxlint uses because tsrs is a devDependency.
         "typeAware": true,
         "typeCheck": true
     },

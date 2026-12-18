@@ -27,7 +27,7 @@ jobs:
                   # Pull-request code runs here; it gets no token to push with.
                   persist-credentials: false
             - uses: jdx/mise-action@v5
-            # Oxfmt, Oxlint, tsrs, tsc and Vitest are devDependencies, so `check` needs them.
+            # Oxfmt, Oxlint, tsrs and Vitest are devDependencies, so `check` needs them.
             - run: mise run deps:install
             - run: mise run check
 
