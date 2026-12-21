@@ -125,20 +125,20 @@ url = "https://github.com/knope-dev/knope/releases/download/knope/v0.24.0/knope-
 url_api = "https://api.github.com/repos/knope-dev/knope/releases/assets/742082787"
 
 [[tools."github:markmals/workbench"]]
-version = "3.2.0"
+version = "3.3.0"
 backend = "github:markmals/workbench"
-specifiers = ["3.2.0"]
+specifiers = ["3.3.0"]
 
 [tools."github:markmals/workbench"."platforms.linux-x64"]
-checksum = "sha256:43b9e0f6dad83c1328dd69a6dd8ba8105026df60f78696e0656d5de6a75d5cfe"
-url = "https://github.com/markmals/workbench/releases/download/v3.2.0/workbench-x86_64-unknown-linux-musl.tar.gz"
-url_api = "https://api.github.com/repos/markmals/workbench/releases/assets/833081519"
+checksum = "sha256:3eb448e845c8305ecd1694348c35ec49ad21b6f293b2070f117e376b160c6d5c"
+url = "https://github.com/markmals/workbench/releases/download/v3.3.0/workbench-x86_64-unknown-linux-musl.tar.gz"
+url_api = "https://api.github.com/repos/markmals/workbench/releases/assets/913664970"
 provenance = "github-attestations"
 
 [tools."github:markmals/workbench"."platforms.macos-arm64"]
-checksum = "sha256:9e18af8e0791096acdf589ce381a991530ef14194b4ae26bf263aed20cde9ddd"
-url = "https://github.com/markmals/workbench/releases/download/v3.2.0/workbench-aarch64-apple-darwin.tar.gz"
-url_api = "https://api.github.com/repos/markmals/workbench/releases/assets/833081406"
+checksum = "sha256:df9fbe0d3d6c38a37901b28e458718ed41459d76b58f14b2ff516d05320ade70"
+url = "https://github.com/markmals/workbench/releases/download/v3.3.0/workbench-aarch64-apple-darwin.tar.gz"
+url_api = "https://api.github.com/repos/markmals/workbench/releases/assets/913664771"
 provenance = "github-attestations"
 
 [[tools.hk]]

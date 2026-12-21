@@ -11,7 +11,7 @@ lockfile = true
 lockfile_platforms = ["macos-arm64", "linux-x64"]
 
 [tools]
-"github:markmals/workbench" = "3.2.0"
+"github:markmals/workbench" = "3.3.0"
 # hk's version must match the `amends`/`import` URLs in hk.pkl — bump both together.
 hk = "2.8.1"
 gh = "2.103.2"
@@ -297,4 +297,4 @@ description = "Publish the GitHub release with the archives in artifacts/ (relea
 run = "varlock run --filter GITHUB_TOKEN -- knope release --verbose"
 
 [hooks]
-postinstall = 'ln -sfn "$(mise where github:markmals/workbench)" "{{config_root}}/.workbench"'
+postinstall = 'cd "{{config_root}}" && "$(mise where github:markmals/workbench)/workbench" project link'
