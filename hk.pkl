@@ -94,6 +94,10 @@ local beadsSync: Step = new {
 /// `bd hooks run` exits 3 when the beads database is not initialized. Beads' own shims treat
 /// that as success so a fresh clone can commit before `mise run setup` has run; these steps do
 /// the same.
+///
+/// hk pastes hook arguments into each command unquoted, so the steps quote those that can hold
+/// a space: the commit message file, which lives in the Git directory, and pre-push's remote
+/// URL. pre-push's `{{hook_args}}` is the remote name, which cannot hold one, then the URL.
 hooks {
     ["check"] {
         steps = linters
@@ -120,7 +124,7 @@ hooks {
     ["commit-msg"] {
         steps {
             ["scoped-commit"] {
-                check = "workbench commits check --output text --message-file {{commit_msg_file}}"
+                check = "workbench commits check --output text --message-file \"{{commit_msg_file}}\""
             }
         }
     }
@@ -128,7 +132,7 @@ hooks {
     ["prepare-commit-msg"] {
         steps {
             ["beads"] {
-                check = "bd hooks run prepare-commit-msg {{hook_args}} || [ $? -eq 3 ]"
+                check = "bd hooks run prepare-commit-msg \"{{commit_msg_file}}\" {{source}} {{sha}} || [ $? -eq 3 ]"
             }
         }
     }
@@ -140,7 +144,7 @@ hooks {
             ["beads-sync"] = beadsSync
             ["beads"] {
                 depends = "beads-sync"
-                check = "bd hooks run pre-push {{hook_args}} || [ $? -eq 3 ]"
+                check = "args=\"{{hook_args}}\"; bd hooks run pre-push \"${args%% *}\" \"${args#* }\" || [ $? -eq 3 ]"
             }
         }
     }
