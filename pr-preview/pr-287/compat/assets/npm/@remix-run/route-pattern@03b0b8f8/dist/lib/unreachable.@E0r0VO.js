@@ -1,1 +1,0 @@
-export function unreachable(e){let t=e===void 0?`Unreachable`:`Unreachable: ${e}`;throw Error(t)}
