@@ -22,8 +22,10 @@ mise.*.local.toml
 # hk — machine-local hook overrides. hk.pkl is committed.
 hk.local.pkl
 
-# The Workbench package link: machine-local, recreated by `mise install`.
+# The Workbench package link and Antigravity's copy of the package: machine-local, recreated by
+# `mise install`.
 .workbench
+.agents/plugins/workbench
 
 # Environment: Varlock reads .env.schema (committed) and values from the process environment or
 # a gitignored .env.local.
